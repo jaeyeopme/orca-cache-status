@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Orca plugin (`local.cache-status`): shows the focused workspace's Claude chat in the status bar as
+Orca plugin (`local.context-weather`): shows the focused workspace's Claude chat in the status bar as
 `☀ Clear 21%  ◕ Cache 59m`.
 
 ## How it fits together
@@ -32,4 +32,4 @@ Decided 2026-12-09, after trying icon-only items with tones:
 - Tests: `node --test src/`; one test: `node --test --test-name-pattern='chatsIn' src/`
 - Real data on this machine: `node scripts/live-check.mjs`
 - Install: `orca plugin install <this folder> --json` (adds `--approve <fingerprint>` when the access or items change)
-- Look at it: `orca plugin shot local.cache-status --status-bar --out /tmp/x.png`; logs: `orca plugin logs local.cache-status`
+- Look at it: `orca plugin shot local.context-weather --status-bar --out /tmp/x.png`; logs: `orca plugin logs local.context-weather`

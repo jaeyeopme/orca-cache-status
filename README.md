@@ -1,4 +1,4 @@
-# Cache Status
+# Context Weather
 
 An [Orca](https://github.com/stablyai/orca) plugin that shows the Claude chat of the focused workspace in the status bar:
 
@@ -14,7 +14,7 @@ An [Orca](https://github.com/stablyai/orca) plugin that shows the Claude chat of
 ## Install
 
 ```sh
-orca plugin install jaeyeopme/orca-cache-status
+orca plugin install jaeyeopme/orca-context-weather
 ```
 
 Orca prints what the plugin is granted and the `--approve <fingerprint>` to re-run with.

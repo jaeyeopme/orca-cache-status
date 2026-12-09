@@ -84,7 +84,7 @@ test('chatsIn: exact workspace id first, else the same folder but not a named wo
 })
 
 test('sessionCache: finds the last response behind a line longer than the first read', () => {
-  const home = mkdtempSync(join(tmpdir(), 'cache-status-'))
+  const home = mkdtempSync(join(tmpdir(), 'context-weather-'))
   mkdirSync(join(home, 'projects', '-p'), { recursive: true })
   const big = line({ type: 'data-flow-records', blob: 'x'.repeat(2 * 1024 * 1024) })
   writeFileSync(join(home, 'projects', '-p', 'big.jsonl'), usage('2026-12-09T09:58:00Z', { input_tokens: 5 }) + '\n' + big + '\n')
@@ -92,7 +92,7 @@ test('sessionCache: finds the last response behind a line longer than the first 
 })
 
 test('findTranscript: under the account home, in any project folder', () => {
-  const home = mkdtempSync(join(tmpdir(), 'cache-status-'))
+  const home = mkdtempSync(join(tmpdir(), 'context-weather-'))
   mkdirSync(join(home, 'projects', '-some-project'), { recursive: true })
   writeFileSync(join(home, 'projects', '-some-project', 'abc.jsonl'), '')
   assert.equal(findTranscript({ id: 'abc', home }), join(home, 'projects', '-some-project', 'abc.jsonl'))
@@ -100,7 +100,7 @@ test('findTranscript: under the account home, in any project folder', () => {
 })
 
 test("openChats: open Claude tabs only, with the last report after the last /clear", async () => {
-  const db = join(mkdtempSync(join(tmpdir(), 'cache-status-')), 'orca.db')
+  const db = join(mkdtempSync(join(tmpdir(), 'context-weather-')), 'orca.db')
   const rec = (provider, title) => JSON.stringify({ provider, conversationName: title, accountHome: { path: '/h' }, location: { workspaceId: 'p::/w' } })
   const report = (used, at) => JSON.stringify({ body: { contextUsage: { used: { kind: 'report', usedTokens: used, windowTokens: 400000, capturedAt: at } } } })
   const estimate = JSON.stringify({ body: { contextUsage: { used: { kind: 'estimate', usage: {} } } } })
