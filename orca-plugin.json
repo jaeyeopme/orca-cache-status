@@ -1,0 +1,42 @@
+{
+  "manifestVersion": 2,
+  "id": "cache-status",
+  "name": "Cache Status",
+  "version": "0.5.0",
+  "description": "Context weather and prompt cache countdown of the Claude chat in the focused workspace, in the status bar.",
+  "license": "MIT",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.mjs",
+  "contributes": {
+    "statusBarItems": [
+      {
+        "id": "sky"
+      },
+      {
+        "id": "context"
+      },
+      {
+        "id": "clock"
+      },
+      {
+        "id": "cache",
+        "text": "cache …",
+        "tooltip": "Prompt cache of the focused Claude chat"
+      }
+    ],
+    "events": [
+      {
+        "on": "workspace.changed"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    }
+  ]
+}
