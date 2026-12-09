@@ -123,55 +123,49 @@ export function chatsIn(chats, workspace) {
   if (!workspace) return []
   const exact = chats.filter(c => c.workspaceId === workspace.id)
   if (exact.length) return exact
-  return chats.filter(c => c.workspaceId?.split('::')[1] === workspace.path && !c.workspaceId.includes('::workspace:'))
+  return chats.filter(c => workspace.path && c.workspaceId?.split('::')[1] === workspace.path && !c.workspaceId.includes('::workspace:'))
 }
 
 // Context forecast. U+FE0E asks for the text glyph, not a colour emoji,
-// so every symbol sits at the text's size. Tones stand in for colours.
+// so every symbol sits at the text's size. No colour: Orca tones a whole item and has no colour per band.
 const T = '\uFE0E'
+// Icon to text: a space plus a no-break space, which HTML doesn't collapse. One space looks cramped.
+const GAP = ' \u00A0'
 const FORECAST = [
-  { upTo: 25, icon: '☀' + T, word: 'Clear', tone: 'success' },
-  { upTo: 50, icon: '☁' + T, word: 'Cloudy', tone: 'accent' },
-  { upTo: 75, icon: '☂' + T, word: 'Showers', tone: 'accent' },
-  { upTo: 90, icon: '☇' + T, word: 'Storm', tone: 'warning' },
-  { upTo: Infinity, icon: '↯' + T, word: 'Compact soon', tone: 'danger' },
+  { upTo: 25, icon: '☀' + T, word: 'Clear' },
+  { upTo: 50, icon: '☁' + T, word: 'Cloudy' },
+  { upTo: 75, icon: '☂' + T, word: 'Showers' },
+  { upTo: 90, icon: '☇' + T, word: 'Storm' },
+  { upTo: Infinity, icon: '↯' + T, word: 'Compact soon' },
 ]
-const CLOCK = '⏲' + T
+// The cache icon empties as its time runs out: a third of the TTL per step, a snowflake once cold.
+const PIES = ['◔', '◑', '◕'], COLD = '❄' + T
 const hhmm = ms => new Date(ms).toTimeString().slice(0, 5)
 
 const short = n => (n >= 999_500 ? `${(n / 1e6).toFixed(1).replace('.0', '')}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n))
 
 // The status bar items for the focused workspace's chat ({ title, context, cache } or null) at `now`, by item id.
-// Orca colours a whole item, so each icon is an item of its own and only the icons carry a tone.
+// Two items, icon and text together: separate items sit ~20px apart in Orca.
 // shortcut: Orca doesn't tell plugins which chat tab is in front; with several chats in one workspace the caller picks the latest.
 export function render(row, now) {
   const hidden = { visible: false }
-  if (!row) return { sky: hidden, context: hidden, clock: hidden, cache: hidden }
-  const tips = [row.title ?? 'chat']
-  let sky = hidden, context = hidden
+  if (!row) return { context: hidden, cache: hidden }
+  let context = hidden
   if (row.context) {
     const { tokens, window } = row.context
     const percent = Math.round((tokens / window) * 100)
     const f = FORECAST.find(b => percent < b.upTo)
-    sky = { visible: true, text: f.icon, tone: f.tone }
-    context = { visible: true, text: `${f.word} ${percent}% of context ${short(tokens)} / ${short(window)}`, tone: 'neutral' }
-    tips.push(`context: ${tokens.toLocaleString('en')} of ${window.toLocaleString('en')} tokens (${percent}%)`)
+    context = { visible: true, text: `${f.icon}${GAP}${f.word} ${percent}%`, tone: 'accent', tooltip: `${short(tokens)} / ${short(window)} of context` }
   }
   const expiresAt = row.cache?.lastAt ? row.cache.lastAt + row.cache.ttlMs : null
   const left = expiresAt === null ? -1 : expiresAt - now
-  let cacheText, clockTone
+  let cacheText
   if (left > 0) {
-    cacheText = `cache ${mins(left)}`
-    clockTone = left < row.cache.ttlMs * 0.2 ? 'warning' : 'success'
-    tips.push(`prompt cache: ${mins(left)} left, until ${hhmm(expiresAt)}`)
+    cacheText = `${PIES[Math.min(2, Math.floor((left / row.cache.ttlMs) * 3))]}${GAP}Cache ${mins(left)}`
   } else {
     const coldSince = expiresAt ?? row.cache?.compactedAt ?? null
-    cacheText = coldSince === null ? 'cache cold' : `cache cold since ${hhmm(coldSince)}`
-    clockTone = 'danger'
-    tips.push('prompt cache expired: the next message re-reads the whole context')
+    cacheText = `${COLD}${GAP}Cache cold` + (coldSince === null ? '' : ` since ${hhmm(coldSince)}`)
   }
-  const tooltip = tips.join('\n')
-  const items = { sky, context, clock: { visible: true, text: CLOCK, tone: clockTone }, cache: { visible: true, text: cacheText, tone: 'neutral' } }
-  for (const item of Object.values(items)) if (item.visible) item.tooltip = tooltip
+  const items = { context, cache: { visible: true, text: cacheText, tone: 'accent', tooltip: '' } }
   return items
 }

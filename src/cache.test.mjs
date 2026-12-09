@@ -12,8 +12,7 @@ const t0 = Date.parse('2026-12-09T10:00:00Z')
 const line = (o) => JSON.stringify(o)
 const usage = (timestamp, u, extra = {}) => line({ type: 'assistant', timestamp, ...extra, message: { usage: u } })
 // The visible items' text, left to right, as the status bar shows them.
-const plain = (items) => Object.values(items).filter(i => i.visible).map(i => i.text.replaceAll('\uFE0E', '')).join(' ')
-const tones = (items) => [items.sky.tone, items.clock.tone]
+const plain = (items) => Object.values(items).filter(i => i.visible).map(i => i.text.replace(/[\uFE0E\u00A0]/g, '')).join(' ')
 const ago = (min) => ({ lastAt: t0 - min * 60_000, ttlMs: HOUR })
 const fill = (percent) => ({ tokens: percent * 4000, window: 400_000 })
 
@@ -41,7 +40,7 @@ test('cacheOf: a /compact after the last response drops fill and cache', () => {
   assert.equal(contextFill({ usedTokens: 1, windowTokens: 2, capturedAt: at - 1 }, compacted), null)
   // Orca's report from after the compaction is the new context.
   assert.deepEqual(contextFill({ usedTokens: 1, windowTokens: 2, capturedAt: at + 1 }, compacted), { tokens: 1, window: 2 })
-  assert.equal(plain(render({ title: 'a', context: null, cache: compacted }, t0)), '⏲ cache cold since ' + new Date(at).toTimeString().slice(0, 5))
+  assert.equal(plain(render({ title: 'a', context: null, cache: compacted }, t0)), '❄ Cache cold since ' + new Date(at).toTimeString().slice(0, 5))
 })
 
 test('contextFill: the transcript wins when newer than the report, the window stays', () => {
@@ -51,20 +50,19 @@ test('contextFill: the transcript wins when newer than the report, the window st
   assert.equal(contextFill(null, { lastAt: 1, tokens: 5 }), null)
 })
 
-test('render: weather, size and countdown; colour on the two icons only', () => {
+test('render: weather and countdown in two items, sizes in the tooltip', () => {
   assert.ok(Object.values(render(null, t0)).every(i => i.visible === false))
   const warm = render({ title: 'a', context: fill(37), cache: ago(10) }, t0)
-  assert.equal(plain(warm), '☁ Cloudy 37% of context 148k / 400k ⏲ cache 50m')
-  assert.deepEqual(tones(warm), ['accent', 'success'])
-  assert.equal(warm.context.tone, 'neutral')
-  assert.equal(warm.cache.tone, 'neutral')
-  assert.deepEqual(tones(render({ title: 'a', context: fill(10), cache: ago(55) }, t0)), ['success', 'warning'])
-  assert.deepEqual(tones(render({ title: 'a', context: fill(80), cache: ago(10) }, t0)), ['warning', 'success'])
-  assert.deepEqual(tones(render({ title: 'a', context: fill(95), cache: ago(10) }, t0)), ['danger', 'success'])
+  assert.equal(plain(warm), '☁ Cloudy 37% ◕ Cache 50m')
+  assert.equal(warm.context.tooltip, '148k / 400k of context')
+  assert.deepEqual(Object.keys(warm), ['context', 'cache'])
+  assert.ok(Object.values(warm).every(i => i.tone === 'accent'))
+  assert.equal(plain(render({ title: 'a', context: fill(95), cache: ago(10) }, t0)), '↯ Compact soon 95% ◕ Cache 50m')
+  assert.equal(plain(render({ title: 'a', cache: ago(30) }, t0)), '◑ Cache 30m')
+  assert.equal(plain(render({ title: 'a', cache: ago(55) }, t0)), '◔ Cache 5m')
   const cold = render({ title: 'a', context: fill(10), cache: ago(120) }, t0)
-  assert.match(plain(cold), /^☀ Clear 10% of context 40k \/ 400k ⏲ cache cold since \d\d:\d\d$/)
-  assert.equal(cold.clock.tone, 'danger')
-  assert.equal(plain(render({ title: 'a', cache: null }, t0)), '⏲ cache cold')
+  assert.match(plain(cold), /^☀ Clear 10% ❄ Cache cold since \d\d:\d\d$/)
+  assert.equal(plain(render({ title: 'a', cache: null }, t0)), '❄ Cache cold')
   // Orca cuts status bar text at 64 characters.
   assert.ok(Object.values(render({ title: 'a', context: fill(95), cache: ago(120) }, t0)).every(i => !i.text || i.text.length <= 64))
 })
@@ -74,11 +72,14 @@ test('chatsIn: exact workspace id first, else the same folder but not a named wo
     { title: 'ws', workspaceId: 'p1::/w' },
     { title: 'obs', workspaceId: 'p2::/o' },
     { title: 'bike', workspaceId: 'p2::/o::workspace:x' },
+    { title: 'folder', workspaceId: 'folder:f1' },
   ]
   const titles = (ws) => chatsIn(chats, ws).map((c) => c.title)
   assert.deepEqual(titles({ id: 'p2::/o::workspace:x', path: '/o' }), ['bike'])
   assert.deepEqual(titles({ id: 'p2::/o', path: '/o' }), ['obs'])
   assert.deepEqual(titles({ id: 'identity:wt2:local:z', path: '/w' }), ['ws'])
+  assert.deepEqual(titles({ id: 'folder:f1', path: undefined }), ['folder'])
+  assert.deepEqual(titles({ id: 'folder:none', path: undefined }), [])
   assert.deepEqual(titles(undefined), [])
 })
 

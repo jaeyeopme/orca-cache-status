@@ -5,11 +5,13 @@ const EVERY_MS = 15_000
 let timer = null
 
 export default function activate(orca) {
-  let focusedId = null
   const tick = async () => {
     try {
+      // Asked every tick: the worker starts without an event, so remembering the last one leaves the bar empty after a restart.
+      const focusedId = (await orca.host.call('workspace.readContext'))?.workspaceId
+      // Folder workspaces (`folder:…`) are not in workspace.list; they match by id alone.
       const { workspaces } = await orca.host.call('workspace.list')
-      const chats = chatsIn(await openChats(), workspaces.find(w => w.id === focusedId))
+      const chats = chatsIn(await openChats(), focusedId && { id: focusedId, path: workspaces.find(w => w.id === focusedId)?.path })
       const rows = chats.map(c => {
         const cache = sessionCache(c)
         return { title: c.title, context: contextFill(c.report, cache), cache }
@@ -19,11 +21,11 @@ export default function activate(orca) {
       await Promise.all(Object.entries(items).map(([id, item]) => orca.host.call('statusBar.update', { id, ...item })))
     } catch (err) {
       const tooltip = String(err?.message ?? err)
-      await orca.host.call('statusBar.update', { id: 'clock', visible: true, text: '⏲\uFE0E', tone: 'danger', tooltip })
-      await orca.host.call('statusBar.update', { id: 'cache', visible: true, text: 'cache ?', tone: 'neutral', tooltip })
+      await orca.host.call('statusBar.update', { id: 'cache', visible: true, text: '○ \u00A0Cache ?', tooltip })
     }
   }
-  orca.events.on('workspace.changed', ({ context }) => { focusedId = context?.workspaceId ?? null; tick() })
+  orca.events.on('workspace.changed', tick)
+  tick()
   timer = setInterval(tick, EVERY_MS)
 }
 

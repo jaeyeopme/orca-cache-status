@@ -3,7 +3,7 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 Orca plugin (`local.cache-status`): shows the focused workspace's Claude chat in the status bar as
-`☀ Clear 21% of context 82k / 400k ⏲ cache 59m`.
+`☀ Clear 21%  ◕ Cache 59m`.
 
 ## How it fits together
 No build step and no dependencies: plain ESM run by Orca as a trusted worker (`orca-plugin.json` → `src/worker.mjs`).
@@ -18,11 +18,15 @@ No build step and no dependencies: plain ESM run by Orca as a trusted worker (`o
   Not a public API; the query is in `src/cache.mjs`.
 - Cache countdown: Claude Code transcripts `~/.claude/projects/*/<session id>.jsonl` (last main-thread usage, TTL from `cache_creation.ephemeral_1h/5m`, `compact_boundary`).
   Managed accounts keep their home under Orca's claude-profiles, but transcripts can be in ~/.claude, so both are searched.
-- Focused workspace: the `workspace.changed` event. Plugins can't tell which chat tab is in front; with several chats the latest is shown.
+- Focused workspace: `workspace.readContext`, asked every tick (`workspace.changed` only triggers a tick; a restarted worker gets no event). Plugins can't tell which chat tab is in front; with several chats the latest is shown.
 
 ## Status bar constraints
-- Orca colours a whole item, so the icons are separate items (`sky`, `clock`) and only they carry a tone. Items: sky, context, clock, cache.
-- Item text max 64 chars. Tones: neutral | accent | success | warning | danger. No weather/clock icons in Orca's icon set, so text glyphs with U+FE0E.
+Decided 2026-12-09, after trying icon-only items with tones:
+- Two items, `context` and `cache`, each icon + text. Orca puts ~20px between any two items, so an icon in its own item drifts away from its text.
+- Every item has tone `accent`, always: neutral plugin items are muted grey, accent is the bright text Orca's own usage items have. No state colours: Orca tones a whole item and only has neutral | accent | success | warning | danger, which can't give each band its own colour (the sun came out green). State is carried by the glyph and the words.
+- Context icons are text glyphs with U+FE0E (☀ ☁ ☂ ☇ ↯), one per band of `FORECAST`. The cache icon is a pie that empties with the time left (◕ ◑ ◔, a third of the TTL each) and ❄ once cold; the ⏲ it replaced rendered too faint. Colour emoji were rejected; Orca's built-in icon set has only `cloud` of the weather ones.
+- Bar text is short (`☀ Clear 21%`); the sizes (`83k / 400k of context`) are the context item's tooltip. The cache item sets none (`''`), so Orca shows the plugin name; the hover popup can't be turned off.
+- Item text max 64 chars.
 
 ## Commands
 - Tests: `node --test src/`; one test: `node --test --test-name-pattern='chatsIn' src/`
