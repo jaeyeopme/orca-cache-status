@@ -1,0 +1,128 @@
+// Run: node --test src/
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { cacheOf, chatsIn, contextFill, findTranscript, openChats, render, sessionCache } from './cache.mjs'
+
+const HOUR = 3600_000
+const t0 = Date.parse('2026-12-09T10:00:00Z')
+const line = (o) => JSON.stringify(o)
+const usage = (timestamp, u, extra = {}) => line({ type: 'assistant', timestamp, ...extra, message: { usage: u } })
+// The visible items' text, left to right, as the status bar shows them.
+const plain = (items) => Object.values(items).filter(i => i.visible).map(i => i.text.replaceAll('\uFE0E', '')).join(' ')
+const tones = (items) => [items.sky.tone, items.clock.tone]
+const ago = (min) => ({ lastAt: t0 - min * 60_000, ttlMs: HOUR })
+const fill = (percent) => ({ tokens: percent * 4000, window: 400_000 })
+
+test('cacheOf: last main-thread response, TTL from the last cache write', () => {
+  const text = [
+    usage('2026-12-09T09:00:00Z', { cache_creation: { ephemeral_5m_input_tokens: 10 } }),
+    usage('2026-12-09T09:50:00Z', { cache_creation: { ephemeral_1h_input_tokens: 10 } }),
+    usage('2026-12-09T09:59:00Z', {}, { isSidechain: true }),
+    usage('2026-12-09T09:58:00Z', { input_tokens: 1, cache_read_input_tokens: 5, output_tokens: 4 }),
+  ].join('\n')
+  assert.deepEqual(cacheOf(text), { lastAt: Date.parse('2026-12-09T09:58:00Z'), tokens: 10, ttlMs: HOUR })
+})
+
+test('cacheOf: 5-minute cache, no write seen defaults to 1h, nothing is null', () => {
+  assert.equal(cacheOf(usage('2026-12-09T09:00:00Z', { cache_creation: { ephemeral_5m_input_tokens: 1 } })).ttlMs, 5 * 60_000)
+  assert.equal(cacheOf(usage('2026-12-09T09:00:00Z', { cache_read_input_tokens: 1 })).ttlMs, HOUR)
+  assert.equal(cacheOf('not json\n'), null)
+})
+
+test('cacheOf: a /compact after the last response drops fill and cache', () => {
+  const at = Date.parse('2026-12-09T09:58:30Z')
+  const text = usage('2026-12-09T09:58:00Z', { input_tokens: 1 }) + '\n' + line({ type: 'system', subtype: 'compact_boundary', timestamp: '2026-12-09T09:58:30Z' })
+  const compacted = cacheOf(text)
+  assert.deepEqual(compacted, { compacted: true, compactedAt: at })
+  assert.equal(contextFill({ usedTokens: 1, windowTokens: 2, capturedAt: at - 1 }, compacted), null)
+  // Orca's report from after the compaction is the new context.
+  assert.deepEqual(contextFill({ usedTokens: 1, windowTokens: 2, capturedAt: at + 1 }, compacted), { tokens: 1, window: 2 })
+  assert.equal(plain(render({ title: 'a', context: null, cache: compacted }, t0)), '⏲ cache cold since ' + new Date(at).toTimeString().slice(0, 5))
+})
+
+test('contextFill: the transcript wins when newer than the report, the window stays', () => {
+  const report = { usedTokens: 100_000, windowTokens: 400_000, capturedAt: Date.parse('2026-12-09T09:50:00Z') }
+  assert.deepEqual(contextFill(report, { lastAt: Date.parse('2026-12-09T09:58:00Z'), tokens: 200_000 }), { tokens: 200_000, window: 400_000 })
+  assert.deepEqual(contextFill(report, { lastAt: Date.parse('2026-12-09T09:40:00Z'), tokens: 200_000 }), { tokens: 100_000, window: 400_000 })
+  assert.equal(contextFill(null, { lastAt: 1, tokens: 5 }), null)
+})
+
+test('render: weather, size and countdown; colour on the two icons only', () => {
+  assert.ok(Object.values(render(null, t0)).every(i => i.visible === false))
+  const warm = render({ title: 'a', context: fill(37), cache: ago(10) }, t0)
+  assert.equal(plain(warm), '☁ Cloudy 37% of context 148k / 400k ⏲ cache 50m')
+  assert.deepEqual(tones(warm), ['accent', 'success'])
+  assert.equal(warm.context.tone, 'neutral')
+  assert.equal(warm.cache.tone, 'neutral')
+  assert.deepEqual(tones(render({ title: 'a', context: fill(10), cache: ago(55) }, t0)), ['success', 'warning'])
+  assert.deepEqual(tones(render({ title: 'a', context: fill(80), cache: ago(10) }, t0)), ['warning', 'success'])
+  assert.deepEqual(tones(render({ title: 'a', context: fill(95), cache: ago(10) }, t0)), ['danger', 'success'])
+  const cold = render({ title: 'a', context: fill(10), cache: ago(120) }, t0)
+  assert.match(plain(cold), /^☀ Clear 10% of context 40k \/ 400k ⏲ cache cold since \d\d:\d\d$/)
+  assert.equal(cold.clock.tone, 'danger')
+  assert.equal(plain(render({ title: 'a', cache: null }, t0)), '⏲ cache cold')
+  // Orca cuts status bar text at 64 characters.
+  assert.ok(Object.values(render({ title: 'a', context: fill(95), cache: ago(120) }, t0)).every(i => !i.text || i.text.length <= 64))
+})
+
+test('chatsIn: exact workspace id first, else the same folder but not a named workspace in it', () => {
+  const chats = [
+    { title: 'ws', workspaceId: 'p1::/w' },
+    { title: 'obs', workspaceId: 'p2::/o' },
+    { title: 'bike', workspaceId: 'p2::/o::workspace:x' },
+  ]
+  const titles = (ws) => chatsIn(chats, ws).map((c) => c.title)
+  assert.deepEqual(titles({ id: 'p2::/o::workspace:x', path: '/o' }), ['bike'])
+  assert.deepEqual(titles({ id: 'p2::/o', path: '/o' }), ['obs'])
+  assert.deepEqual(titles({ id: 'identity:wt2:local:z', path: '/w' }), ['ws'])
+  assert.deepEqual(titles(undefined), [])
+})
+
+test('sessionCache: finds the last response behind a line longer than the first read', () => {
+  const home = mkdtempSync(join(tmpdir(), 'cache-status-'))
+  mkdirSync(join(home, 'projects', '-p'), { recursive: true })
+  const big = line({ type: 'data-flow-records', blob: 'x'.repeat(2 * 1024 * 1024) })
+  writeFileSync(join(home, 'projects', '-p', 'big.jsonl'), usage('2026-12-09T09:58:00Z', { input_tokens: 5 }) + '\n' + big + '\n')
+  assert.equal(sessionCache({ id: 'big', home })?.tokens, 5)
+})
+
+test('findTranscript: under the account home, in any project folder', () => {
+  const home = mkdtempSync(join(tmpdir(), 'cache-status-'))
+  mkdirSync(join(home, 'projects', '-some-project'), { recursive: true })
+  writeFileSync(join(home, 'projects', '-some-project', 'abc.jsonl'), '')
+  assert.equal(findTranscript({ id: 'abc', home }), join(home, 'projects', '-some-project', 'abc.jsonl'))
+  assert.equal(findTranscript({ id: 'nope-' + Date.now(), home }), null)
+})
+
+test("openChats: open Claude tabs only, with the last report after the last /clear", async () => {
+  const db = join(mkdtempSync(join(tmpdir(), 'cache-status-')), 'orca.db')
+  const rec = (provider, title) => JSON.stringify({ provider, conversationName: title, accountHome: { path: '/h' }, location: { workspaceId: 'p::/w' } })
+  const report = (used, at) => JSON.stringify({ body: { contextUsage: { used: { kind: 'report', usedTokens: used, windowTokens: 400000, capturedAt: at } } } })
+  const estimate = JSON.stringify({ body: { contextUsage: { used: { kind: 'estimate', usage: {} } } } })
+  const q = (s) => "'" + s.replaceAll("'", "''") + "'"
+  execFileSync('/usr/bin/sqlite3', [db, `
+    create table agent_session_records (session_id text, adopted_native_id text, record_json text);
+    create table agent_session_tabs (tab_id text, session_id text, position int);
+    create table journal_chat_state (session_id text, epoch text);
+    create table journal_items (session_id text, epoch text, ordinal int, sequence int, hidden int, context_window int, context_clear int, payload_json text);
+    insert into agent_session_records values ('s1', 'n1', ${q(rec('claude', 'kept'))}), ('s2', 'n2', ${q(rec('codex', 'codex'))}),
+      ('s3', 'n3', ${q(rec('claude', 'closed'))}), ('s4', 'n4', ${q(rec('claude', 'cleared'))});
+    insert into agent_session_tabs values ('t1', 's1', 0), ('t2', 's2', 1), ('t4', 's4', 2);
+    insert into journal_chat_state values ('s1', 'e2'), ('s4', 'e1');
+    insert into journal_items values
+      ('s1', 'e1', 9, 9, 0, 1, 0, ${q(report(999, 9))}),
+      ('s1', 'e2', 1, 1, 0, 1, 0, ${q(report(100, 1))}),
+      ('s1', 'e2', 2, 2, 0, 1, 0, ${q(report(200, 2))}),
+      ('s1', 'e2', 3, 3, 1, 1, 0, ${q(report(300, 3))}),
+      ('s1', 'e2', 4, 4, 0, 1, 0, ${q(estimate)}),
+      ('s4', 'e1', 1, 1, 0, 1, 0, ${q(report(500, 1))}),
+      ('s4', 'e1', 2, 2, 0, 0, 1, '{}');`])
+  const chats = await openChats(db)
+  assert.deepEqual(chats.map((c) => [c.title, c.id, c.report?.usedTokens ?? null]), [['kept', 'n1', 200], ['cleared', 'n4', null]])
+  assert.deepEqual(chats[0].report, { usedTokens: 200, windowTokens: 400000, capturedAt: 2 })
+  assert.equal(chats[0].workspaceId, 'p::/w')
+})
