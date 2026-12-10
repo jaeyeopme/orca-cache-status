@@ -1,5 +1,5 @@
 // Prompt cache state of open Orca chats, read from Orca's session DB and Claude Code's transcripts.
-import { existsSync, openSync, readSync, fstatSync, closeSync, readdirSync } from 'node:fs'
+import { existsSync, openSync, readSync, fstatSync, closeSync, readdirSync, statSync } from 'node:fs'
 // shortcut: needs the Node of a recent Orca (node:sqlite); an older one fails to load the plugin, go back to /usr/bin/sqlite3 -readonly -json if that turns up.
 import { DatabaseSync } from 'node:sqlite'
 import { homedir } from 'node:os'
@@ -104,14 +104,23 @@ export function contextFill(report, cache) {
   return { tokens: fresher ? cache.tokens : report.usedTokens, window: report.windowTokens }
 }
 
+// file → what it gave at that size and mtime: a tick with nothing new reads nothing (a long tail without a response cost tens of MB per tick).
+const read = new Map()
+
 export function sessionCache(chat) {
   const file = findTranscript(chat)
   if (!file) return null
+  const { size, mtimeMs } = statSync(file)
+  const seen = read.get(file)
+  if (seen?.size === size && seen.mtimeMs === mtimeMs) return seen.cache
   // A single tool result or record line can be hundreds of KB, so read further back until something turns up.
   for (let bytes = TAIL_BYTES; ; bytes *= 4) {
     const { text, whole } = tail(file, bytes)
     const cache = cacheOf(text)
-    if (cache || whole || bytes >= MAX_TAIL_BYTES) return cache
+    if (cache || whole || bytes >= MAX_TAIL_BYTES) {
+      read.set(file, { size, mtimeMs, cache })
+      return cache
+    }
   }
 }
 

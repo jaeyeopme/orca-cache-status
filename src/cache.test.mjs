@@ -94,6 +94,17 @@ test('sessionCache: finds the last response behind a line longer than the first 
   assert.equal(sessionCache({ id: 'big', home })?.tokens, 5)
 })
 
+test('sessionCache: a transcript that grew is read again', () => {
+  const home = mkdtempSync(join(tmpdir(), 'cw-'))
+  mkdirSync(join(home, 'projects/p'), { recursive: true })
+  const file = join(home, 'projects/p/grow.jsonl')
+  const line = tokens => JSON.stringify({ type: 'assistant', timestamp: '2026-01-01T00:00:00Z', message: { usage: { input_tokens: tokens } } }) + '\n'
+  writeFileSync(file, line(5))
+  assert.equal(sessionCache({ id: 'grow', home })?.tokens, 5)
+  writeFileSync(file, line(5) + line(7))
+  assert.equal(sessionCache({ id: 'grow', home })?.tokens, 7)
+})
+
 test('findTranscript: under the account home, in any project folder', () => {
   const home = mkdtempSync(join(tmpdir(), 'context-weather-'))
   mkdirSync(join(home, 'projects', '-some-project'), { recursive: true })
