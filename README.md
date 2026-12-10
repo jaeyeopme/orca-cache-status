@@ -2,6 +2,8 @@
 
 **A glance, not a dashboard.**
 
+![The five forecasts: Clear under 25%, Cloudy from 25%, Showers from 50%, Storm from 75%, Compact soon from 90%. Below, the status bar text: Showers 62%, Cache 28m](docs/cover.png)
+
 Context Weather answers two questions about the Claude chat you're in: how full is the context, and is the prompt cache still warm? It does that with two small items in [Orca](https://github.com/stablyai/orca)'s status bar. No panel, no charts, no cost reports, nothing to configure.
 
 I made it because I wanted to know when to compact, not study my token usage.
