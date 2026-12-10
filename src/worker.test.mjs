@@ -100,11 +100,11 @@ test("an unreadable DB shows as 'Cache ?' alone", async t => {
   assert.equal(await look(two), '○ Cache ?')
 })
 
-test("a server's Claude chat shows while other servers are off or silent", async t => {
+test("a server's Claude chat shows beside a new one without usage, while other servers are off or silent", async t => {
   const ws = { id: 'r::others' }
   serve({ id: 'a-off', state: 'off' }, { id: 'a-silent', state: 'silent' }, { id: 'a-empty', state: 'on' }, {
     id: 'a-on', state: 'on',
-    agents: [chat(ws, 'x', { agent: 'codex' }), chat(ws, 'y', { kind: 'terminal' }), chat(ws, 'c')],
+    agents: [chat(ws, 'x', { agent: 'codex' }), chat(ws, 'y', { kind: 'terminal' }), chat(ws, 'new'), chat(ws, 'c')],
     pages: { x: page(300_000, ago(1)), y: page(300_000, ago(1)), c: page(100_000, ago(10)) },
   })
   assert.equal(await start(t, one).look(ws), '☁ Cloudy 25% ◕ Cache 50m')
@@ -190,6 +190,9 @@ test('the connection to a server closes a minute after its chat left the view', 
   const ws = { id: 'r::left' }
   serve({ id: 'f', state: 'on', agents: [chat(ws, 'left')], pages: { left: page(100_000, ago(10)) } })
   const { look } = start(t, one)
+  await look(ws)
+  // The minute starts anew with every request.
+  t.mock.timers.tick(30_000)
   await look(ws)
   await look(one)
   t.mock.timers.tick(59_000)

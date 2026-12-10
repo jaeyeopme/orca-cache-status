@@ -19,10 +19,10 @@ test('cacheOf: last main-thread response, TTL from the last cache write', () => 
   const text = [
     usage('2026-12-09T09:00:00Z', { cache_creation: { ephemeral_5m_input_tokens: 10 } }),
     usage('2026-12-09T09:50:00Z', { cache_creation: { ephemeral_1h_input_tokens: 10 } }),
-    usage('2026-12-09T09:58:00Z', { input_tokens: 1, cache_read_input_tokens: 5, output_tokens: 4 }),
+    usage('2026-12-09T09:58:00Z', { input_tokens: 1, cache_creation_input_tokens: 20, cache_read_input_tokens: 5, output_tokens: 4 }),
     usage('2026-12-09T09:59:00Z', { input_tokens: 99 }, { isSidechain: true }),
   ].join('\n')
-  assert.deepEqual(cacheOf(text), { lastAt: Date.parse('2026-12-09T09:58:00Z'), tokens: 10, ttlMs: HOUR })
+  assert.deepEqual(cacheOf(text), { lastAt: Date.parse('2026-12-09T09:58:00Z'), tokens: 30, ttlMs: HOUR })
 })
 
 test('cacheOf: records Claude Code adds itself are not responses', () => {
