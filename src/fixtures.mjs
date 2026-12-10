@@ -16,8 +16,8 @@ export function tempDir() {
 const q = o => "'" + JSON.stringify(o).replaceAll("'", "''") + "'"
 export const record = (title, { provider = 'claude', home = '/h', workspaceId = 'p::/w' } = {}) =>
   q({ provider, conversationName: title, accountHome: { path: home }, location: { workspaceId } })
-export const used = u => q({ body: { contextUsage: { used: u } } })
-export const report = (usedTokens, capturedAt) => used({ kind: 'report', usedTokens, windowTokens: 400_000, capturedAt })
+export const used = (u, tokens = 400_000) => q({ body: { contextUsage: { used: u, window: { tokens } } } })
+export const report = (usedTokens, capturedAt, windowTokens = 400_000) => used({ kind: 'report', usedTokens, windowTokens, capturedAt }, windowTokens)
 
 // The columns openChats reads, filled by `inserts`.
 export function makeDb(file, inserts) {

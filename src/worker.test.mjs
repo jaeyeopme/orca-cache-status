@@ -4,7 +4,7 @@ import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { setImmediate as settled } from 'node:timers/promises'
-import { fakeServers, makeDb, record, report, tempDir } from './fixtures.mjs'
+import { fakeServers, makeDb, record, report, tempDir, used } from './fixtures.mjs'
 
 const dir = tempDir()
 // Before the worker loads, as it works out Orca's folder once. HOME and USERPROFILE keep it off the real ~/.claude.
@@ -16,7 +16,8 @@ const t0 = Date.parse('2026-12-10T10:00:00Z')
 const ago = min => t0 - min * 60_000
 const hhmm = ms => new Date(ms).toTimeString().slice(0, 5)
 
-// Two workspaces on this machine: `one` with a chat, `two` with a chat that answered and a later one that was compacted.
+// Two workspaces on this machine: `one` with a chat whose running turn has another window than the last one had,
+// `two` with a chat that answered and a later one that was compacted.
 const one = { id: 'identity:one', path: join(dir, 'one'), hostId: null }, two = { id: 'identity:two', path: join(dir, 'two'), hostId: 'local' }
 const db = join(dir, 'agent-session-domain.db')
 makeDb(db, `
@@ -24,7 +25,8 @@ makeDb(db, `
     ('s2', 'n2', ${record('answered', { workspaceId: 'p::' + two.path })}), ('s3', 'n3', ${record('compacted', { workspaceId: 'p::' + two.path })});
   insert into agent_session_tabs values ('t1', 's1', 0), ('t2', 's2', 1), ('t3', 's3', 2);
   insert into journal_chat_state values ('s1', 'e');
-  insert into journal_items values ('s1', 'e', 1, 1, 0, 1, 0, ${report(40_000, ago(30))});`)
+  insert into journal_items values ('s1', 'e', 1, 1, 0, 1, 0, ${report(40_000, ago(30), 1_000_000)}),
+    ('s1', 'e', 2, 2, 0, 1, 0, ${used({ kind: 'estimate', usage: {}, capturedAt: ago(10) })});`)
 const transcript = (id, ...lines) => writeFileSync(join(dir, '.claude/projects/-p', id + '.jsonl'), lines.map(l => JSON.stringify(l) + '\n').join(''))
 const answer = (at, tokens) => ({ type: 'assistant', timestamp: new Date(at), message: { usage: { input_tokens: tokens, cache_creation: { ephemeral_1h_input_tokens: 1 } } } })
 mkdirSync(join(dir, '.claude/projects/-p'), { recursive: true })

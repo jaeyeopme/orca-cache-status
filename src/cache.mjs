@@ -23,30 +23,21 @@ const QUERY = `select r.adopted_native_id as id,
   json_extract(r.record_json, '$.conversationName') as title,
   json_extract(r.record_json, '$.accountHome.path') as home,
   json_extract(r.record_json, '$.location.workspaceId') as workspaceId,
-  -- Orca's last context report of the conversation, none from before a /clear.
-  (select json_extract(i.payload_json, '$.body.contextUsage.used')
+  -- The context of the newest turn with a window (a running one has it only when it changed), none from before a /clear.
+  (select json_extract(i.payload_json, '$.body.contextUsage')
      from journal_items i join journal_chat_state c on c.session_id = i.session_id and c.epoch = i.epoch
      where i.session_id = r.session_id and i.hidden = 0 and i.context_window = 1
-       and json_extract(i.payload_json, '$.body.contextUsage.used.kind') = 'report'
        and i.sequence > coalesce((select max(x.sequence) from journal_items x
          where x.session_id = i.session_id and x.epoch = i.epoch and x.hidden = 0 and x.context_clear = 1), -1)
-     order by i.ordinal desc limit 1) as report
+     order by i.ordinal desc limit 1) as usage
 from agent_session_records r where r.session_id in (select session_id from agent_session_tabs)`
 
 // Opened and closed per call: no handle stays on Orca's DB, and it is still ~2 ms against ~9 ms for a sqlite3 process.
 export async function openChats(db = DB) {
   const conn = new DatabaseSync(db, { readOnly: true })
   try {
-    return conn.prepare(QUERY).all().filter(r => r.id && r.agent === 'claude').map(r => ({ ...r, report: parseReport(r.report) }))
+    return conn.prepare(QUERY).all().filter(r => r.id && r.agent === 'claude').map(r => ({ ...r, usage: JSON.parse(r.usage) }))
   } finally { conn.close() }
-}
-
-// { usedTokens, windowTokens, capturedAt } or null.
-function parseReport(json) {
-  try {
-    const r = JSON.parse(json)
-    return r?.windowTokens > 0 && typeof r.capturedAt === 'number' ? { usedTokens: r.usedTokens, windowTokens: r.windowTokens, capturedAt: r.capturedAt } : null
-  } catch { return null }
 }
 
 // Managed accounts keep the profile home in Orca, but transcripts may sit in ~/.claude too.
@@ -99,12 +90,13 @@ export function cacheOf(text) {
 }
 
 // Context fill, { tokens, window }: the transcript's figure when it is newer than Orca's per-turn report
-// (so it moves within a long turn), against the report's window (the compaction window). null when unknown.
-export function contextFill(report, cache) {
+// (so it moves within a long turn), against the turn's window (the compaction window). null when unknown.
+export function contextFill(usage, cache) {
+  const used = usage?.used, window = usage?.window?.tokens
   // After a /compact only a report taken since then describes the new context.
-  if (!report || (cache?.compacted && !(report.capturedAt > cache.compactedAt))) return null
-  const fresher = cache?.tokens > 0 && cache.lastAt > report.capturedAt
-  return { tokens: fresher ? cache.tokens : report.usedTokens, window: report.windowTokens }
+  const reported = used?.kind === 'report' && used.capturedAt >= (cache?.compactedAt ?? cache?.lastAt ?? 0)
+  const tokens = reported ? used.usedTokens : cache?.tokens
+  return tokens > 0 && window > 0 ? { tokens, window } : null
 }
 
 // file → what it gave at that size and mtime: a tick with nothing new reads nothing (a long tail without a response cost tens of MB per tick).

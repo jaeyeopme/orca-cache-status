@@ -42,9 +42,10 @@ test('cacheOf: a /compact after the last response drops fill and cache', () => {
   const text = usage('2026-12-09T09:58:00Z', { input_tokens: 1 }) + '\n' + line({ type: 'system', subtype: 'compact_boundary', timestamp: '2026-12-09T09:58:30Z' })
   const compacted = cacheOf(text)
   assert.deepEqual(compacted, { compacted: true, compactedAt: at })
-  assert.equal(contextFill({ usedTokens: 1, windowTokens: 2, capturedAt: at - 1 }, compacted), null)
+  const reported = capturedAt => ({ used: { kind: 'report', usedTokens: 1, capturedAt }, window: { tokens: 2 } })
+  assert.equal(contextFill(reported(at - 1), compacted), null)
   // Orca's report from after the compaction is the new context.
-  assert.deepEqual(contextFill({ usedTokens: 1, windowTokens: 2, capturedAt: at + 1 }, compacted), { tokens: 1, window: 2 })
+  assert.deepEqual(contextFill(reported(at + 1), compacted), { tokens: 1, window: 2 })
   assert.equal(plain(render({ context: null, cache: compacted }, t0)), '❄ Cache cold since ' + new Date(at).toTimeString().slice(0, 5))
   // A response that only names the record is no /compact.
   assert.equal(cacheOf(line({ type: 'assistant', timestamp: '2026-12-09T09:59:00Z', message: { content: [{ input: { pattern: 'compact_boundary' } }], usage: { input_tokens: 7 } } })).tokens, 7)
@@ -52,10 +53,13 @@ test('cacheOf: a /compact after the last response drops fill and cache', () => {
   assert.equal(cacheOf(text + '\n' + usage('2026-12-09T09:59:00Z', { input_tokens: 7 })).tokens, 7)
 })
 
-test('contextFill: the transcript wins when newer than the report, the window stays', () => {
-  const report = { usedTokens: 100_000, windowTokens: 400_000, capturedAt: Date.parse('2026-12-09T09:50:00Z') }
-  assert.deepEqual(contextFill(report, { lastAt: Date.parse('2026-12-09T09:58:00Z'), tokens: 200_000 }), { tokens: 200_000, window: 400_000 })
-  assert.deepEqual(contextFill(report, { lastAt: Date.parse('2026-12-09T09:40:00Z'), tokens: 200_000 }), { tokens: 100_000, window: 400_000 })
+test('contextFill: the transcript wins when newer than the report, or while there is none', () => {
+  const usage = { used: { kind: 'report', usedTokens: 100_000, capturedAt: Date.parse('2026-12-09T09:50:00Z') }, window: { tokens: 400_000 } }
+  assert.deepEqual(contextFill(usage, { lastAt: Date.parse('2026-12-09T09:58:00Z'), tokens: 200_000 }), { tokens: 200_000, window: 400_000 })
+  assert.deepEqual(contextFill(usage, { lastAt: Date.parse('2026-12-09T09:40:00Z'), tokens: 200_000 }), { tokens: 100_000, window: 400_000 })
+  assert.deepEqual(contextFill({ used: { kind: 'estimate', usage: {}, capturedAt: 9 }, window: { tokens: 10 } }, { lastAt: 8, tokens: 5 }), { tokens: 5, window: 10 })
+  // No transcript found: the report alone.
+  assert.deepEqual(contextFill(usage, null), { tokens: 100_000, window: 400_000 })
   assert.equal(contextFill(null, { lastAt: 1, tokens: 5 }), null)
 })
 
@@ -160,7 +164,7 @@ test('findTranscript: under the account home, in any project folder', () => {
   assert.equal(findTranscript({ id: 'nope-' + Date.now(), home }), null)
 })
 
-test("openChats: open Claude tabs only, with the last report after the last /clear", async () => {
+test("openChats: open Claude tabs only, with the newest turn that has a window, none from before a /clear", async () => {
   const db = join(tempDir(), 'orca.db')
   makeDb(db, `
     insert into agent_session_records values ('s1', 'n1', ${record('kept')}), ('s2', 'n2', ${record('codex', { provider: 'codex' })}),
@@ -173,13 +177,12 @@ test("openChats: open Claude tabs only, with the last report after the last /cle
       ('s1', 'e2', 1, 1, 0, 1, 0, ${report(100, 1)}),
       ('s1', 'e2', 2, 2, 0, 1, 0, ${report(200, 2)}),
       ('s1', 'e2', 3, 3, 1, 1, 0, ${report(300, 3)}),
-      ('s1', 'e2', 4, 4, 0, 1, 0, ${used({ kind: 'estimate', usage: {} })}),
-      ('s1', 'e2', 5, 5, 0, 0, 0, ${report(400, 5)}),
+      ('s1', 'e2', 4, 4, 0, 0, 0, ${report(400, 4)}),
       ('s1', 'e2', 6, 6, 1, 0, 1, '{}'),
       ('s4', 'e1', 1, 1, 0, 1, 0, ${report(500, 1)}),
       ('s4', 'e1', 2, 2, 0, 0, 1, '{}');`)
   const chats = await openChats(db)
-  assert.deepEqual(chats.map((c) => [c.title, c.id, c.report?.usedTokens ?? null]), [['kept', 'n1', 200], ['cleared', 'n4', null]])
-  assert.deepEqual(chats[0].report, { usedTokens: 200, windowTokens: 400000, capturedAt: 2 })
+  assert.deepEqual(chats.map((c) => [c.title, c.id, c.usage?.used.usedTokens ?? null]), [['kept', 'n1', 200], ['cleared', 'n4', null]])
+  assert.equal(chats[0].usage.window.tokens, 400_000)
   assert.equal(chats[0].workspaceId, 'p::/w')
 })
