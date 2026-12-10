@@ -23,18 +23,27 @@ Orca prints what the plugin is granted and the `--approve <fingerprint>` to re-r
 
 The plugin runs as a trusted worker (its own Node.js process, with your user account's access). It only reads:
 
-- Orca's session database, `~/Library/Application Support/orca/agent-session-domain.db`, read-only with Node's built-in SQLite: which chats are open and Orca's last context report. This is not a public API and can break when Orca changes its schema.
+- Orca's session database, `agent-session-domain.db` in Orca's data folder (`~/Library/Application Support/orca` on macOS, `%APPDATA%\orca` on Windows, `~/.config/orca` on Linux), read-only with Node's built-in SQLite: which chats are open and Orca's last context report. This is not a public API and can break when Orca changes its schema.
 - Claude Code transcripts, `~/.claude/projects/*/<session id>.jsonl`: the last response's time and cache TTL.
 
-When the focused workspace has no chat on this machine, it also asks your paired Orca servers (the ones saved under Settings) for that workspace's chats, over Orca's own pairing connection: one connection kept open while such a workspace is in view, and a read request every 5 s on it for the chat list, plus one for the tail of Orca's journal of a chat when that chat is mid-turn or has changed. This uses the client modules shipped inside Orca.app and your saved pairing, which the `workspace:read` grant does not mention; it is not a public API either, and when it breaks only the server chats disappear. For those chats the cache is assumed to last 1 hour.
+When the focused workspace has no chat on this machine, it also asks your paired Orca servers (the ones saved under Settings) for that workspace's chats, over Orca's own pairing connection: one connection per server kept open while such a workspace is in view, and a read request every 5 s on it for the chat list, plus one for the tail of Orca's journal of a chat when that chat is mid-turn or has changed. This uses the client modules shipped inside Orca.app and your saved pairing, which the `workspace:read` grant does not mention; it is not a public API either, and when it breaks only the server chats disappear. For those chats the cache is assumed to last 1 hour.
 
-macOS only, Orca 1.4.248 or newer. Nothing is written, and nothing is sent anywhere but those requests to your own servers.
+Nothing is written, and nothing is sent anywhere but those requests to your own servers.
+
+## Where it works
+
+macOS, Windows and Linux, Orca 1.4.248 or newer; a paired server can be on any of them.
+
+- Run so far: ARM machines only (Apple silicon, Windows 11, Ubuntu 24.04) with Orca 1.4.302 and 1.4.304. On Linux without a real Claude chat yet. Not tried: x64 machines, older versions.
+- Only chat tabs are shown, not Claude running in a terminal.
+- Chats on an SSH host or in WSL run on an Orca server that Orca sets up there, so they should show like those of a paired server; not tried.
+- Linux needs a font with the symbols, such as `fonts-dejavu-core`. With the Liberation fonts installed (Ubuntu's default) the cache pies come out small.
 
 ## Develop
 
 ```sh
 orca plugin validate .
-orca plugin test .            # or: node --test src/
+orca plugin test .            # or: node --test
 node scripts/live-check.mjs   # what the bar would show for each open chat on this machine
 orca plugin dev watch .       # load this folder into Orca and stream its logs
 ```

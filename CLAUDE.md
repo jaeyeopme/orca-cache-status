@@ -14,12 +14,13 @@ No build step and no dependencies: plain ESM run by Orca as a trusted worker (`o
 - The keys `render` returns are the `statusBarItems` ids in `orca-plugin.json`; change them together.
 
 ## Where the data comes from
-- Open chats and Orca's per-turn context report: Orca's internal DB `~/Library/Application Support/orca/agent-session-domain.db`
+- Open chats and Orca's per-turn context report: Orca's internal DB `agent-session-domain.db` in Orca's data folder (`dataDir`: `ORCA_USER_DATA_PATH`, which Orca sets for its worker, else macOS `~/Library/Application Support/orca`, Windows `%APPDATA%\orca`, Linux `~/.config/orca`; all profiles share it; seen working on all three)
   (`agent_session_records`, `agent_session_tabs`, `journal_items`, `journal_chat_state`), read with `node:sqlite` (read-only, opened and closed per tick; a `sqlite3` process per tick cost 9.8 ms CPU).
   Not a public API; the query is in `src/cache.mjs`.
 - Cache countdown: Claude Code transcripts `~/.claude/projects/*/<session id>.jsonl` (last main-thread usage, TTL from `cache_creation.ephemeral_1h/5m`, `compact_boundary`). A transcript is read again only when its size or mtime changed.
   Managed accounts keep their home under Orca's claude-profiles, but transcripts can be in ~/.claude, so both are searched.
-- Chats on a paired server (bots): no plugin API reaches them, so `src/remote.mjs` loads Orca's own client modules from `process.resourcesPath + /app.asar.unpacked/out` and calls `agent.list` and `agentSession.history` (tail) on each saved environment. It keeps one WebSocket per server (hello, E2EE ready, token auth, then calls; closed after 60 s unused): a refresh is ~40 ms, against ~90 ms per call with Orca's one-shot sender (`sendRemoteRuntimeRequestOnSocket`), which dials every time. The worker first draws the rows it last had for the workspace (`remembered`), and `agentSession.history` is skipped while every chat is `done` with the same `updatedAt` (`stampOf`). The reply has Orca's context report and its `capturedAt` (the cache start), a `compaction` status item, but no TTL. Never log a reply: it holds chat text. Don't use the `orca` CLI for this (130 MB per call).
+- Chats on a paired server (bots): no plugin API reaches them, so `src/remote.mjs` loads Orca's own client modules from `process.resourcesPath + /app.asar.unpacked/out` and calls `agent.list` and `agentSession.history` (tail) on each saved environment. It keeps one WebSocket per server (hello, E2EE ready, token auth, then calls; closed after 60 s unused): a refresh is ~40 ms, against ~90 ms per call with Orca's one-shot sender (`sendRemoteRuntimeRequestOnSocket`), which dials every time. The worker first draws the rows it last had for the workspace (`remembered`), and `agentSession.history` is skipped while every chat is `done` with the same `updatedAt` (`stampOf`). All saved servers are asked at once and the first that has the workspace's chats wins, so one that is off doesn't hide the rest. The reply has Orca's context report and its `capturedAt` (the cache start), a `compaction` status item, but no TTL. A running turn has no usage for its first seconds, then an estimate without the window: `rowOf` fills both from the chat's last row. Never log a reply: it holds chat text. Don't use the `orca` CLI for this (130 MB per call).
+- SSH hosts, WSL and recipe VMs (read in Orca 1.4.302's code, not run): Orca opens no chat tab on them directly, it sets up its own server there, which is then a saved environment like a paired one.
 - Focused workspace: `workspace.readContext`, asked every tick (`workspace.changed` only triggers a tick; a restarted worker gets no event). Plugins can't tell which chat tab is in front; with several chats the latest is shown.
 
 ## Status bar constraints
@@ -31,7 +32,7 @@ Decided 2026-12-09, after trying icon-only items with tones:
 - Item text max 64 chars.
 
 ## Commands
-- Tests: `node --test src/`; one test: `node --test --test-name-pattern='chatsIn' src/`
+- Tests: `node --test` (Node 24 refuses a folder argument); one test: `node --test --test-name-pattern='chatsIn'`
 - Real data on this machine: `node scripts/live-check.mjs`
 - Install: `orca plugin install <this folder> --json` (adds `--approve <fingerprint>` when the access or items change)
 - Look at it: `orca plugin shot local.context-weather --status-bar --out /tmp/x.png`; logs: `orca plugin logs local.context-weather`
