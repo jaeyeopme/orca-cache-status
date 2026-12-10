@@ -55,6 +55,7 @@ test('render: weather and countdown in two items, sizes in the tooltip', () => {
   const warm = render({ title: 'a', context: fill(37), cache: ago(10) }, t0)
   assert.equal(plain(warm), '☁ Cloudy 37% ◕ Cache 50m')
   assert.equal(warm.context.tooltip, '148k / 400k of context')
+  assert.match(warm.cache.tooltip, /^Expires \d\d:\d\d$/)
   assert.deepEqual(Object.keys(warm), ['context', 'cache'])
   assert.ok(Object.values(warm).every(i => i.tone === 'accent'))
   assert.equal(plain(render({ title: 'a', context: fill(95), cache: ago(10) }, t0)), '↯ Compact soon 95% ◕ Cache 50m')
@@ -62,7 +63,9 @@ test('render: weather and countdown in two items, sizes in the tooltip', () => {
   assert.equal(plain(render({ title: 'a', cache: ago(55) }, t0)), '◔ Cache 5m')
   const cold = render({ title: 'a', context: fill(10), cache: ago(120) }, t0)
   assert.match(plain(cold), /^☀ Clear 10% ❄ Cache cold since \d\d:\d\d$/)
+  assert.match(cold.cache.tooltip, /^Expired \d\d:\d\d$/)
   assert.equal(plain(render({ title: 'a', cache: null }, t0)), '❄ Cache cold')
+  assert.equal(render({ title: 'a', cache: null }, t0).cache.tooltip, 'No cached prompt')
   // Orca cuts status bar text at 64 characters.
   assert.ok(Object.values(render({ title: 'a', context: fill(95), cache: ago(120) }, t0)).every(i => !i.text || i.text.length <= 64))
 })

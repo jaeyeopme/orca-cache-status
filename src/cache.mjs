@@ -159,13 +159,16 @@ export function render(row, now) {
   }
   const expiresAt = row.cache?.lastAt ? row.cache.lastAt + row.cache.ttlMs : null
   const left = expiresAt === null ? -1 : expiresAt - now
-  let cacheText
+  // Never '': Orca shows the plugin name for an empty tooltip.
+  let cacheText, cacheTip = 'No cached prompt'
   if (left > 0) {
+    cacheTip = `Expires ${hhmm(expiresAt)}`
     cacheText = `${PIES[Math.min(2, Math.floor((left / row.cache.ttlMs) * 3))]}${GAP}Cache ${mins(left)}`
   } else {
     const coldSince = expiresAt ?? row.cache?.compactedAt ?? null
     cacheText = `${COLD}${GAP}Cache cold` + (coldSince === null ? '' : ` since ${hhmm(coldSince)}`)
+    if (coldSince !== null) cacheTip = `Expired ${hhmm(coldSince)}`
   }
-  const items = { context, cache: { visible: true, text: cacheText, tone: 'accent', tooltip: '' } }
+  const items = { context, cache: { visible: true, text: cacheText, tone: 'accent', tooltip: cacheTip } }
   return items
 }

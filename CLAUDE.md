@@ -25,7 +25,7 @@ Decided 2026-12-09, after trying icon-only items with tones:
 - Two items, `context` and `cache`, each icon + text. Orca puts ~20px between any two items, so an icon in its own item drifts away from its text.
 - Every item has tone `accent`, always: neutral plugin items are muted grey, accent is the bright text Orca's own usage items have. No state colours: Orca tones a whole item and only has neutral | accent | success | warning | danger, which can't give each band its own colour (the sun came out green). State is carried by the glyph and the words.
 - Context icons are text glyphs with U+FE0E (☀ ☁ ☂ ☇ ↯), one per band of `FORECAST`. The cache icon is a pie that empties with the time left (◕ ◑ ◔, a third of the TTL each) and ❄ once cold; the ⏲ it replaced rendered too faint. Colour emoji were rejected; Orca's built-in icon set has only `cloud` of the weather ones.
-- Bar text is short (`☀ Clear 21%`); the sizes (`83k / 400k of context`) are the context item's tooltip. The cache item sets none (`''`), so Orca shows the plugin name; the hover popup can't be turned off.
+- Bar text is short (`☀ Clear 21%`); the sizes (`83k / 400k of context`) are the context item's tooltip. The cache item's tooltip is the expiry time (`Expires 02:45`, `Expired 23:30`, `No cached prompt`), never `''`: Orca shows the plugin name for an empty one and the hover popup can't be turned off.
 - Item text max 64 chars.
 
 ## Commands
