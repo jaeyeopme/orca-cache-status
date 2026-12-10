@@ -88,7 +88,8 @@ export function cacheOf(text) {
     let e
     try { e = JSON.parse(line) } catch { continue }
     const usage = e?.message?.usage
-    if (e.type !== 'assistant' || e.isSidechain || !usage) continue
+    // <synthetic>: a notice of Claude Code's own, such as an API error.
+    if (e.type !== 'assistant' || e.isSidechain || !usage || e.message.model === '<synthetic>') continue
     if (last === null) {
       const n = k => (typeof usage[k] === 'number' ? usage[k] : 0)
       last = { lastAt: Date.parse(e.timestamp), tokens: n('input_tokens') + n('cache_creation_input_tokens') + n('cache_read_input_tokens') + n('output_tokens') }
