@@ -5,9 +5,10 @@ import { DatabaseSync } from 'node:sqlite'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-// Orca's data folder (Electron's userData) on each OS.
+// Orca's data folder (Electron's userData): Orca names it to its worker, the rest is the default on each OS.
 export const dataDir = (platform = process.platform, env = process.env, home = homedir()) =>
-  platform === 'darwin' ? join(home, 'Library/Application Support/orca')
+  env.ORCA_USER_DATA_PATH ? env.ORCA_USER_DATA_PATH
+  : platform === 'darwin' ? join(home, 'Library/Application Support/orca')
   : platform === 'win32' ? join(env.APPDATA || join(home, 'AppData/Roaming'), 'orca')
   : join(env.XDG_CONFIG_HOME || join(home, '.config'), 'orca')
 export const DB = join(dataDir(), 'agent-session-domain.db')

@@ -111,6 +111,7 @@ test('dataDir: Orca\'s folder on each OS', () => {
   assert.equal(dataDir('darwin', {}, '/Users/a'), join('/Users/a', 'Library/Application Support/orca'))
   assert.equal(dataDir('win32', { APPDATA: join('C:', 'Users', 'a', 'AppData', 'Roaming') }, 'x'), join('C:', 'Users', 'a', 'AppData', 'Roaming', 'orca'))
   assert.equal(dataDir('linux', {}, '/home/a'), join('/home/a/.config/orca'))
+  assert.equal(dataDir('darwin', { ORCA_USER_DATA_PATH: '/elsewhere' }, '/Users/a'), '/elsewhere')
   assert.equal(dataDir('linux', { XDG_CONFIG_HOME: '/cfg' }, '/home/a'), join('/cfg/orca'))
 })
 
