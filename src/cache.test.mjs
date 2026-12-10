@@ -20,8 +20,8 @@ test('cacheOf: last main-thread response, TTL from the last cache write', () => 
   const text = [
     usage('2026-12-09T09:00:00Z', { cache_creation: { ephemeral_5m_input_tokens: 10 } }),
     usage('2026-12-09T09:50:00Z', { cache_creation: { ephemeral_1h_input_tokens: 10 } }),
-    usage('2026-12-09T09:59:00Z', {}, { isSidechain: true }),
     usage('2026-12-09T09:58:00Z', { input_tokens: 1, cache_read_input_tokens: 5, output_tokens: 4 }),
+    usage('2026-12-09T09:59:00Z', { input_tokens: 99 }, { isSidechain: true }),
   ].join('\n')
   assert.deepEqual(cacheOf(text), { lastAt: Date.parse('2026-12-09T09:58:00Z'), tokens: 10, ttlMs: HOUR })
 })
@@ -82,6 +82,7 @@ test('chatsIn: exact workspace id first, else the same folder but not a named wo
   assert.deepEqual(titles({ id: 'p2::/o::workspace:x', path: '/o' }), ['bike'])
   assert.deepEqual(titles({ id: 'p2::/o', path: '/o' }), ['obs'])
   assert.deepEqual(titles({ id: 'identity:wt2:local:z', path: '/w' }), ['ws'])
+  assert.deepEqual(titles({ id: 'identity:wt2:local:x', path: '/o' }), ['obs'])
   assert.deepEqual(titles({ id: 'identity:wt2:local:y', path: 'C:\\Users\\a\\repo' }), ['win'])
   assert.deepEqual(titles({ id: 'p9::/w', path: '/w', hostId: 'local' }), ['ws'])
   assert.deepEqual(titles({ id: 'p9::/w', path: '/w', hostId: 'ssh:h' }), [])
