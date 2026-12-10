@@ -63,7 +63,8 @@ function start(t, focused) {
 // A server's chat in `workspace` (agent.list's entry), and its history page with `tokens` used of 400k at `at`.
 const chat = (workspace, orcaSessionId, more) => ({ worktreeId: workspace.id, kind: 'chat', agent: 'claude', orcaSessionId, state: 'done', updatedAt: 1, ...more })
 const page = (tokens, at) => ({ items: [], latestTurn: { itemId: 't', turn: { state: 'done', contextUsage: { used: { kind: 'report', usedTokens: tokens, windowTokens: 400_000, capturedAt: at } } } } })
-const running = contextUsage => ({ items: [], latestTurn: { itemId: 't', turn: { state: 'running', contextUsage } } })
+const running = (contextUsage, itemId = 't') => ({ items: [], latestTurn: { itemId, turn: { state: 'running', contextUsage } } })
+const estimate = tokens => ({ used: { kind: 'estimate', usage: { cacheReadInputTokens: tokens }, capturedAt: ago(0) } })
 const serve = (...list) => servers.splice(0, Infinity, ...list.map(s => ({ agents: [], pages: {}, ...s })))
 
 test('a chat on this machine shows without any event, and counts down', async t => {
@@ -119,8 +120,23 @@ test("a server chat keeps its figures when a turn starts, then follows the turn'
   pages.turn = running()
   assert.equal(await look(ws), '☁ Cloudy 25% ◕ Cache 50m')
   assert.equal(await look(ws), '☁ Cloudy 25% ◕ Cache 50m')
-  pages.turn = running({ used: { kind: 'estimate', usage: { cacheReadInputTokens: 200_000 }, capturedAt: ago(0) } })
+  pages.turn = running(estimate(200_000))
   assert.equal(await look(ws), '☂ Showers 50% ◕ Cache 60m')
+})
+
+test("a running server chat counts by the window in its options, asked for once a turn", async t => {
+  const ws = { id: 'r::window' }, pages = { window: running(estimate(100_000)) }, windows = { window: 400_000 }
+  serve({ id: 'k', state: 'on', agents: [chat(ws, 'window', { state: 'working' })], pages, windows })
+  const { look } = start(t, one)
+  // First seen mid-turn.
+  assert.equal(await look(ws), '☁ Cloudy 25% ◕ Cache 60m')
+  pages.window = running(estimate(200_000))
+  assert.equal(await look(ws), '☂ Showers 50% ◕ Cache 60m')
+  assert.equal(servers[0].asked.filter(m => m === 'agentSession.options').length, 1)
+  // The next turn is on a model with another window.
+  windows.window = 1_000_000
+  pages.window = running(estimate(200_000), 't2')
+  assert.equal(await look(ws), '☀ Clear 20% ◕ Cache 60m')
 })
 
 test('a turn without a response, failed or a mere command, does not warm the cache of a server chat', async t => {

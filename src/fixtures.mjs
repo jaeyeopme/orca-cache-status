@@ -40,7 +40,8 @@ const MODULES = [
 ]
 
 // Puts the client modules under `resources` and returns the saved servers, to fill per test:
-// { id, state: 'on' | 'off' | 'silent' | 'drops' (closes after a reply), agents: agent.list's reply, pages: session id → history page }.
+// { id, state: 'on' | 'off' | 'silent' | 'drops' (closes after a reply), agents: agent.list's reply, pages: session id → history page,
+//   windows: session id → the window its options name, without it the server refuses them as an older one might }.
 // Nothing is encrypted, so Orca's real handshake is not covered: look at a real server for that.
 export function fakeServers(resources) {
   const servers = []
@@ -57,10 +58,12 @@ export function fakeServers(resources) {
     send(text) {
       if (text === 'hello') return this.later('message', 'ready')
       if (text === 'auth') return this.later('message', 'authenticated')
-      const { requestId, method, params } = JSON.parse(text), { agents, pages, asked } = this.server
+      const { requestId, method, params } = JSON.parse(text), { agents, pages, windows, asked } = this.server
       asked.push(method)
-      const result = method === 'agent.list' ? { agents: agents.filter(a => a.worktreeId === params.worktreeId) } : { page: pages[params.sessionId] }
-      this.later('message', JSON.stringify({ id: requestId, ok: true, result }))
+      const result = method === 'agent.list' ? { agents: agents.filter(a => a.worktreeId === params.worktreeId) }
+        : method === 'agentSession.history' ? { page: pages[params.sessionId] }
+        : windows && { contextUsage: { current: { window: { tokens: windows[params.sessionId] } } } }
+      this.later('message', JSON.stringify({ id: requestId, ok: !!result, result }))
       if (this.server.state === 'drops') this.later('close', 1006)
     }
     terminate() { this.closed = true }

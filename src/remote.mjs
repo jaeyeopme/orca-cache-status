@@ -115,7 +115,6 @@ async function link(c, env) {
 // A chat's row ({ context, cache }, as render takes it) from the tail page of agentSession.history, null when it has no usage yet.
 // A turn starts without usage, then has an estimate without the window, and its report only after the end: `before`, the chat's last row, fills in.
 // shortcut: the TTL is not in the reply, so 1 h is assumed; wrong for an account on the 5-minute cache.
-// shortcut: a chat first seen mid-turn has no window until its report, one that just changed its model the old window; ask for the turn before when that matters.
 export function rowOf(page, before = null) {
   const turn = page?.latestTurn, usage = turn?.turn?.contextUsage, used = usage?.used
   if (!used) return turn ? before : null
@@ -137,6 +136,8 @@ export function rowOf(page, before = null) {
 const last = new Map()
 // chat → its last row.
 const known = new Map()
+// chat → the turn its window was asked for.
+const asked = new Map()
 
 // To draw at once while remoteRows asks again.
 export const remembered = workspaceId => last.get(workspaceId)?.rows
@@ -162,14 +163,24 @@ async function rowsOn(c, env, workspaceId) {
   if (!chats.length) throw new Error('no chat of this workspace here')
   const stamp = stampOf(chats), before = last.get(workspaceId)
   if (stamp && before?.stamp === stamp) return before.rows
-  const pages = await Promise.all(chats.map(a => call('agentSession.history', { sessionId: a.orcaSessionId, direction: 'tail', limit: 5 })))
-  const rows = pages.map((p, i) => {
-    const id = chats[i].orcaSessionId, row = rowOf(p.page, known.get(id))
+  const pages = await Promise.all(chats.map(async ({ orcaSessionId: sessionId }) => {
+    const { page } = await call('agentSession.history', { sessionId, direction: 'tail', limit: 5 })
+    const turn = page?.latestTurn, usage = turn?.turn?.contextUsage
+    // Mid-turn only the chat's options have the window. They wait behind the chat's other work, so once a turn; `known` keeps it.
+    // A server that refuses them leaves the chat's last window.
+    if (usage?.used?.kind === 'estimate' && !usage.window && asked.get(sessionId) !== turn.itemId) {
+      asked.set(sessionId, turn.itemId)
+      usage.window = (await call('agentSession.options', { sessionId }).catch(() => null))?.contextUsage?.current?.window
+    }
+    return page
+  }))
+  const rows = pages.map((page, i) => {
+    const id = chats[i].orcaSessionId, row = rowOf(page, known.get(id))
     known.set(id, row)
     return row
   }).filter(Boolean)
   // updatedAt is the end of the last turn, whose report comes ~0.1 s later: without it the next tick asks again.
-  const reported = pages.every(p => p.page?.latestTurn?.turn?.contextUsage?.used?.kind === 'report')
+  const reported = pages.every(page => page?.latestTurn?.turn?.contextUsage?.used?.kind === 'report')
   last.set(workspaceId, { rows, stamp: reported && stamp })
   return rows
 }
