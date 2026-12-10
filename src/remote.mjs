@@ -86,6 +86,7 @@ function open(c, connection, gone) {
   })
   return async (method, params) => {
     await ready
+    if (stage === 'gone') throw new Error('connection is gone')
     clearTimeout(idle)
     idle = setTimeout(() => end(new Error('idle')), IDLE_MS)
     return new Promise((resolve, reject) => {

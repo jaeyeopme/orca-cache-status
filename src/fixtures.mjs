@@ -32,7 +32,7 @@ const MODULES = [
 ]
 
 // Puts the client modules under `resources` and returns the saved servers, to fill per test:
-// { id, state: 'on' | 'off' | 'silent', agents: agent.list's reply, pages: session id → history page }.
+// { id, state: 'on' | 'off' | 'silent' | 'drops' (closes after a reply), agents: agent.list's reply, pages: session id → history page }.
 // Nothing is encrypted, so Orca's real handshake is not covered: look at a real server for that.
 export function fakeServers(resources) {
   const servers = []
@@ -43,7 +43,7 @@ export function fakeServers(resources) {
       this.server.socket = this
       this.server.asked ??= []
       if (this.server.state === 'off') this.later('error', new Error('ECONNREFUSED'))
-      if (this.server.state === 'on') this.later('open')
+      if (this.server.state === 'on' || this.server.state === 'drops') this.later('open')
     }
     later(...event) { queueMicrotask(() => this.closed || this.emit(...event)) }
     send(text) {
@@ -53,6 +53,7 @@ export function fakeServers(resources) {
       asked.push(method)
       const result = method === 'agent.list' ? { agents: agents.filter(a => a.worktreeId === params.worktreeId) } : { page: pages[params.sessionId] }
       this.later('message', JSON.stringify({ id: requestId, ok: true, result }))
+      if (this.server.state === 'drops') this.later('close', 1006)
     }
     terminate() { this.closed = true }
   }

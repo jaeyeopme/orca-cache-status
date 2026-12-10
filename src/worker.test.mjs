@@ -149,6 +149,12 @@ test('a server that never answers is given up before the next tick', async t => 
   assert.ok(servers[0].socket.closed)
 })
 
+test('a server that hangs up between two requests is given up at once', async t => {
+  const ws = { id: 'r::drops' }
+  serve({ id: 'g', state: 'drops', agents: [chat(ws, 'drops')], pages: { drops: page(100_000, ago(10)) } })
+  assert.equal(await start(t, one).look(ws), '')
+})
+
 test('the connection to a server closes a minute after its chat left the view', async t => {
   const ws = { id: 'r::left' }
   serve({ id: 'f', state: 'on', agents: [chat(ws, 'left')], pages: { left: page(100_000, ago(10)) } })
