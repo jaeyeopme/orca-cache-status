@@ -6,7 +6,7 @@
   "description": "Context weather and prompt cache countdown of the Claude chat in the focused workspace, in the status bar.",
   "license": "MIT",
   "engines": {
-    "orca": ">=1.4.248"
+    "orca": ">=1.4.262"
   },
   "execution": "trusted-worker",
   "pluginApi": 1,

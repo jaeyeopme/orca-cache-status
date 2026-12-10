@@ -1,11 +1,10 @@
 // Prompt cache state of open Orca chats, read from Orca's session DB and Claude Code's transcripts.
 import { existsSync, openSync, readSync, fstatSync, closeSync, readdirSync, statSync } from 'node:fs'
-// shortcut: needs the Node of a recent Orca (node:sqlite); an older one fails to load the plugin, go back to /usr/bin/sqlite3 -readonly -json if that turns up.
 import { DatabaseSync } from 'node:sqlite'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-// Orca's data folder (Electron's userData): Orca names it to its worker, the rest is the default on each OS.
+// Orca's data folder (Electron's userData): Orca names it to its worker since 1.4.280, the rest is the default on each OS.
 export const dataDir = (platform = process.platform, env = process.env, home = homedir()) =>
   env.ORCA_USER_DATA_PATH ? env.ORCA_USER_DATA_PATH
   : platform === 'darwin' ? join(home, 'Library/Application Support/orca')

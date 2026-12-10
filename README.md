@@ -32,9 +32,9 @@ Nothing is written, and nothing is sent anywhere but those requests to your own 
 
 ## Where it works
 
-macOS, Windows and Linux, Orca 1.4.248 or newer; a paired server can be on any of them.
+macOS, Windows and Linux with Orca 1.4.262 or newer. A paired server can be on any of them and needs 1.4.262 too.
 
-- Run so far: ARM machines only (Apple silicon, Windows 11, Ubuntu 24.04) with Orca 1.4.302 and 1.4.304. On Linux without a real Claude chat yet. Not tried: x64 machines, older versions.
+- Run so far: ARM machines only (Apple silicon, Windows 11, Ubuntu 24.04) with Orca 1.4.304, on the Mac also 1.4.262 and 1.4.302. On Linux, and with 1.4.262, without a real Claude chat yet. Not tried: Orca on an x64 machine, where only the tests have run.
 - Only chat tabs are shown, not Claude running in a terminal.
 - Chats on an SSH host or in WSL run on an Orca server that Orca sets up there, so they should show like those of a paired server; not tried.
 - Linux needs a font with the symbols, such as `fonts-dejavu-core`. With the Liberation fonts installed (Ubuntu's default) the cache pies come out small.
