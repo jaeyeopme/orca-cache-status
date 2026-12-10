@@ -151,6 +151,8 @@ const FORECAST = [
 // The cache icon empties as its time runs out: a third of the TTL per step, a snowflake once cold.
 const PIES = ['◔', '◑', '◕'], COLD = '❄' + T
 const hhmm = ms => new Date(ms).toTimeString().slice(0, 5)
+// From a day on the date: the time alone would read as today's.
+const past = (ms, now) => now - ms < 24 * HOUR ? hhmm(ms) : new Date(ms).toLocaleDateString('en', { month: 'short', day: 'numeric' })
 
 const short = n => (n >= 999_500 ? `${(n / 1e6).toFixed(1).replace('.0', '')}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n))
 
@@ -176,8 +178,8 @@ export function render(row, now) {
     cacheText = `${PIES[Math.min(2, Math.floor((left / row.cache.ttlMs) * 3))]}${GAP}Cache ${mins(left)}`
   } else {
     const coldSince = expiresAt ?? row.cache?.compactedAt ?? null
-    cacheText = `${COLD}${GAP}Cache cold` + (coldSince === null ? '' : ` since ${hhmm(coldSince)}`)
-    if (coldSince !== null) cacheTip = `Expired ${hhmm(coldSince)}`
+    cacheText = `${COLD}${GAP}Cache cold` + (coldSince === null ? '' : ` since ${past(coldSince, now)}`)
+    if (coldSince !== null) cacheTip = `Expired ${past(coldSince, now)}`
   }
   return { context, cache: { visible: true, text: cacheText, tone: 'accent', tooltip: cacheTip } }
 }

@@ -77,6 +77,11 @@ test('render: weather and countdown in two items, sizes in the tooltip', () => {
   const cold = render({ context: fill(10), cache: ago(120) }, t0)
   assert.match(plain(cold), /^☀ Clear 10% ❄ Cache cold since \d\d:\d\d$/)
   assert.match(cold.cache.tooltip, /^Expired \d\d:\d\d$/)
+  // From a day on the date: the time alone would read as today's.
+  assert.match(plain(render({ cache: ago(25 * 60 - 1) }, t0)), /^❄ Cache cold since \d\d:\d\d$/)
+  const old = render({ cache: ago(25 * 60) }, t0)
+  assert.match(plain(old), /^❄ Cache cold since Dec \d$/)
+  assert.match(old.cache.tooltip, /^Expired Dec \d$/)
   assert.equal(plain(render({ cache: null }, t0)), '❄ Cache cold')
   assert.equal(render({ cache: null }, t0).cache.tooltip, 'No cached prompt')
   // Orca cuts status bar text at 64 characters.

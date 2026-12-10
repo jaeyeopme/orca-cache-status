@@ -9,7 +9,7 @@ An [Orca](https://github.com/stablyai/orca) plugin that shows the Claude chat of
 | Nearly full, cache expired | ![Compact soon 93%, Cache cold since 18:10](docs/cold.png) |
 
 - **Context**: how full the context window is, as a forecast (☀ Clear, ☁ Cloudy, ☂ Showers, ☇ Storm, ↯ Compact soon). Hover for the token counts.
-- **Cache**: time left before the prompt cache expires. The pie empties as it runs out (◕ ◑ ◔); once cold it reads `❄ Cache cold since 18:10`, and the next message re-reads the whole context.
+- **Cache**: time left before the prompt cache expires. The pie empties as it runs out (◕ ◑ ◔); once cold it reads `❄ Cache cold since 18:10` (after a day the date, `since Dec 3`), and the next message re-reads the whole context.
 
 ## Install
 
