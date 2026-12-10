@@ -13,6 +13,9 @@ test('rowOf: report, mid-turn estimate, compaction, nothing yet', () => {
   assert.deepEqual(rowOf(page({ kind: 'unknown' }, [status])), { context: null, cache: { compacted: true, compactedAt: 3000 } })
   // A compaction in an earlier turn is over.
   assert.equal(rowOf(page({ kind: 'report', usedTokens: 1, windowTokens: 2, capturedAt: 5 }, [{ ...status, turnScope: { turnItemId: 't0' } }])).cache.lastAt, 5)
+  // So is one that its own turn went on after.
+  const answer = { body: { kind: 'message', role: 'assistant' }, turnScope: status.turnScope }
+  assert.equal(rowOf(page({ kind: 'report', usedTokens: 1, windowTokens: 2, capturedAt: 5 }, [status, answer])).cache.lastAt, 5)
   // After a /clear: the time is that of the /clear, not of a response.
   assert.deepEqual(rowOf(page({ kind: 'unknown', capturedAt: 4000 })), { context: null, cache: null })
   assert.equal(rowOf({ items: [] }), null)

@@ -118,11 +118,11 @@ export function rowOf(page, before = null) {
   if (!used) return turn?.turn?.state === 'running' ? before : null
   const tokens = used.kind === 'report' ? used.usedTokens : used.kind === 'estimate' ? Object.values(used.usage).reduce((a, b) => a + b, 0) : 0
   const window = used.windowTokens ?? usage.window?.tokens ?? before?.context?.window
-  // A compaction leaves a status item in its turn: new context, cold cache.
-  const compaction = page.items?.find(i => i.body?.presentation === 'compaction' && i.turnScope?.turnItemId === turn.itemId)
+  // A compaction leaves a status item in its turn: new context, and a cold cache while nothing in the turn came after it.
+  const newest = page.items?.findLast(i => i.turnScope?.turnItemId === turn.itemId)
   return {
     context: tokens > 0 && window > 0 ? { tokens, window } : null,
-    cache: compaction ? { compacted: true, compactedAt: compaction.observedAt } : tokens > 0 ? { lastAt: used.capturedAt, ttlMs: HOUR } : null,
+    cache: newest?.body?.presentation === 'compaction' ? { compacted: true, compactedAt: newest.observedAt } : tokens > 0 ? { lastAt: used.capturedAt, ttlMs: HOUR } : null,
   }
 }
 
