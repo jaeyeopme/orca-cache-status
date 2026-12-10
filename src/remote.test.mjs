@@ -17,6 +17,16 @@ test('rowOf: report, mid-turn estimate, compaction, nothing yet', () => {
   assert.equal(rowOf({ items: [] }), null)
 })
 
+test('rowOf: a running turn keeps the last row until it has usage, then the last window', () => {
+  const before = { context: { tokens: 82_000, window: 400_000 }, cache: { lastAt: 1000, ttlMs: 3600_000 } }
+  const running = contextUsage => ({ items: [], latestTurn: { itemId: 't2', turn: { state: 'running', contextUsage } } })
+  assert.equal(rowOf(running(undefined), before), before)
+  const estimate = { used: { kind: 'estimate', usage: { inputTokens: 2, cacheReadInputTokens: 90_000 }, capturedAt: 2000 } }
+  assert.deepEqual(rowOf(running(estimate), before), { context: { tokens: 90_002, window: 400_000 }, cache: { lastAt: 2000, ttlMs: 3600_000 } })
+  assert.equal(rowOf(running(estimate)).context, null)
+  assert.equal(rowOf({ items: [] }, before), null)
+})
+
 test('stampOf: same for unchanged idle chats, new on an update, none mid-turn', () => {
   const idle = { orcaSessionId: 'a', state: 'done', updatedAt: 1 }
   assert.equal(stampOf([idle]), stampOf([{ ...idle }]))

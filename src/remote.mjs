@@ -111,12 +111,13 @@ async function link(c, env) {
 }
 
 // A chat's row ({ context, cache }, as render takes it) from the tail page of agentSession.history, null when it has no usage yet.
+// A running turn starts without usage, then has an estimate without the window: `before`, the chat's last row, fills both in.
 // shortcut: the TTL is not in the reply, so 1 h is assumed; wrong for an account on the 5-minute cache.
-export function rowOf(page) {
+export function rowOf(page, before = null) {
   const turn = page?.latestTurn, usage = turn?.turn?.contextUsage, used = usage?.used
-  if (!used) return null
+  if (!used) return turn?.turn?.state === 'running' ? before : null
   const tokens = used.kind === 'report' ? used.usedTokens : used.kind === 'estimate' ? Object.values(used.usage).reduce((a, b) => a + b, 0) : 0
-  const window = used.windowTokens ?? usage.window?.tokens
+  const window = used.windowTokens ?? usage.window?.tokens ?? before?.context?.window
   // A compaction leaves a status item in its turn: new context, cold cache.
   const compaction = page.items?.find(i => i.body?.presentation === 'compaction' && i.turnScope?.turnItemId === turn.itemId)
   return {
@@ -127,6 +128,8 @@ export function rowOf(page) {
 
 // workspace id → { rows, stamp } of the last answer.
 const last = new Map()
+// chat → its last row.
+const known = new Map()
 
 // To draw at once while remoteRows asks again.
 export const remembered = workspaceId => last.get(workspaceId)?.rows
@@ -154,7 +157,11 @@ async function rowsOn(c, env, workspaceId) {
   const stamp = stampOf(chats), before = last.get(workspaceId)
   if (stamp && before?.stamp === stamp) return before.rows
   const pages = await Promise.all(chats.map(a => call('agentSession.history', { sessionId: a.orcaSessionId, direction: 'tail', limit: 5 })))
-  const rows = pages.map(p => rowOf(p.page)).filter(Boolean)
+  const rows = pages.map((p, i) => {
+    const id = chats[i].orcaSessionId, row = rowOf(p.page, known.get(id))
+    known.set(id, row)
+    return row
+  }).filter(Boolean)
   last.set(workspaceId, { rows, stamp })
   return rows
 }
