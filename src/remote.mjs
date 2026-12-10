@@ -1,5 +1,5 @@
 // Chats that run on a paired Orca server, asked over Orca's own pairing connection.
-// shortcut: uses the client modules inside Orca.app, not a plugin API; when Orca moves them the load throws and the caller shows nothing.
+// shortcut: uses the client modules inside Orca.app, not a plugin API; when Orca moves them the load throws and the caller shows nothing but a line in the log.
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'

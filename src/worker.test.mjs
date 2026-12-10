@@ -172,6 +172,16 @@ test('the connection to a server closes a minute after its chat left the view', 
   assert.ok(servers[0].socket.closed)
 })
 
+test('why the servers cannot be asked is logged once', async t => {
+  servers.map = () => { throw new Error('moved') }
+  t.after(() => delete servers.map)
+  const logged = t.mock.method(console, 'error', () => {})
+  const { look } = start(t, one), ws = { id: 'r::moved' }
+  assert.equal(await look(ws), '')
+  assert.equal(await look(ws), '')
+  assert.deepEqual(logged.mock.calls.map(c => c.arguments), [['Paired servers not asked: moved']])
+})
+
 test('the worker lives on when Orca refuses every call', async t => {
   t.after(deactivate)
   let tick

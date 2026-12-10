@@ -3,7 +3,7 @@ import { remoteRows, remembered } from './remote.mjs'
 
 const EVERY_MS = 5_000
 
-let timer = null, ticks = 0
+let timer = null, ticks = 0, logged = false
 
 export default function activate(orca) {
   const draw = items => Promise.all(Object.entries(items).map(([id, item]) => orca.host.call('statusBar.update', { id, ...item })))
@@ -25,7 +25,12 @@ export default function activate(orca) {
       if (!rows.length && focusedId) {
         // Nothing to draw yet clears the bar: it still shows the chat of the workspace just left.
         await show(remembered(focusedId) ?? [])
-        rows = await remoteRows(focusedId).catch(() => [])
+        rows = await remoteRows(focusedId).catch(err => {
+          // Orca's modules or its server list, never a reply, so no chat text gets into the log.
+          if (!logged) console.error('Paired servers not asked: ' + err.message)
+          logged = true
+          return []
+        })
       }
       await show(rows)
     } catch (err) {
