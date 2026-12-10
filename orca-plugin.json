@@ -3,7 +3,7 @@
   "id": "context-weather",
   "name": "Context Weather",
   "version": "0.8.1",
-  "description": "Context weather and prompt cache countdown of the Claude chat in the focused workspace, in the status bar.",
+  "description": "Your Claude chat's context as a weather forecast, plus a prompt cache countdown. Just two status bar items: no panel, no charts, no setup.",
   "license": "MIT",
   "icon": "docs/icon.png",
   "cover": {
