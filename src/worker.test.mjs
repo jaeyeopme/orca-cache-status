@@ -83,10 +83,12 @@ test('the same path on another machine does not show the chat of this one', asyn
   assert.equal(await start(t, one).look({ ...one, id: 'r::one', hostId: 'ssh:h' }), '')
 })
 
-test("an unreadable DB shows as 'Cache ?'", async t => {
+test("an unreadable DB shows as 'Cache ?' alone", async t => {
+  const { look } = start(t, one)
+  await look(one)
   renameSync(db, db + '.away')
   t.after(() => renameSync(db + '.away', db))
-  assert.equal(await start(t, one).look(one), '○ Cache ?')
+  assert.equal(await look(two), '○ Cache ?')
 })
 
 test("a server's Claude chat shows while other servers are off or silent", async t => {

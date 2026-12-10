@@ -6,13 +6,11 @@ const EVERY_MS = 5_000
 let timer = null, ticks = 0
 
 export default function activate(orca) {
+  const draw = items => Promise.all(Object.entries(items).map(([id, item]) => orca.host.call('statusBar.update', { id, ...item })))
   const tick = async () => {
     const mine = ++ticks
     // A tick that a newer one overtook draws nothing: asking a server takes longer than reading this machine.
-    const show = rows => {
-      if (mine !== ticks) return
-      return Promise.all(Object.entries(render(latestOf(rows), Date.now())).map(([id, item]) => orca.host.call('statusBar.update', { id, ...item })))
-    }
+    const show = async rows => mine === ticks && draw(render(latestOf(rows), Date.now()))
     try {
       // Asked every tick: the worker starts without an event, so remembering the last one leaves the bar empty after a restart.
       const focusedId = (await orca.host.call('workspace.readContext'))?.workspaceId
@@ -33,7 +31,7 @@ export default function activate(orca) {
     } catch (err) {
       if (mine !== ticks) return
       const tooltip = String(err?.message ?? err)
-      await orca.host.call('statusBar.update', { id: 'cache', visible: true, text: '○ \u00A0Cache ?', tooltip })
+      await draw({ context: { visible: false }, cache: { visible: true, text: '○ \u00A0Cache ?', tone: 'accent', tooltip } })
     }
   }
   orca.events.on('workspace.changed', tick)
