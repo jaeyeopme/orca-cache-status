@@ -132,13 +132,15 @@ export function sessionCache(chat) {
 
 const mins = ms => ms >= 60_000 ? Math.floor(ms / 60_000) + 'm' : Math.max(1, Math.floor(ms / 1000)) + 's'
 
-// Chats of the focused workspace. `workspace` is its workspace.list entry ({ id, path }).
+// Chats of the focused workspace. `workspace` is its workspace.list entry ({ id, path, hostId }).
 // Orca's DB names a workspace `<project>::<path>[::workspace:<id>]`, the host API sometimes `identity:…`.
 export function chatsIn(chats, workspace) {
   if (!workspace) return []
   const exact = chats.filter(c => c.workspaceId === workspace.id)
   if (exact.length) return exact
-  return chats.filter(c => workspace.path && c.workspaceId?.split('::')[1] === workspace.path && !c.workspaceId.includes('::workspace:'))
+  // The same path on another machine (`ssh:…`, `runtime:…`) is another folder; Orca leaves hostId null for some local ones.
+  if (!workspace.path || (workspace.hostId ?? 'local') !== 'local') return []
+  return chats.filter(c => c.workspaceId?.split('::')[1] === workspace.path && !c.workspaceId.includes('::workspace:'))
 }
 
 // Context forecast. U+FE0E asks for the text glyph, not a colour emoji,

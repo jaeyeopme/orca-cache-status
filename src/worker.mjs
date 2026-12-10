@@ -19,7 +19,7 @@ export default function activate(orca) {
       const focusedId = (await orca.host.call('workspace.readContext'))?.workspaceId
       // Folder workspaces (`folder:…`) are not in workspace.list; they match by id alone.
       const { workspaces } = await orca.host.call('workspace.list')
-      const chats = chatsIn(await openChats(), focusedId && { id: focusedId, path: workspaces.find(w => w.id === focusedId)?.path })
+      const chats = chatsIn(await openChats(), focusedId && { ...workspaces.find(w => w.id === focusedId), id: focusedId })
       let rows = chats.map(c => {
         const cache = sessionCache(c)
         return { title: c.title, context: contextFill(c.report, cache), cache }

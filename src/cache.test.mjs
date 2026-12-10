@@ -83,6 +83,8 @@ test('chatsIn: exact workspace id first, else the same folder but not a named wo
   assert.deepEqual(titles({ id: 'p2::/o', path: '/o' }), ['obs'])
   assert.deepEqual(titles({ id: 'identity:wt2:local:z', path: '/w' }), ['ws'])
   assert.deepEqual(titles({ id: 'identity:wt2:local:y', path: 'C:\\Users\\a\\repo' }), ['win'])
+  assert.deepEqual(titles({ id: 'p9::/w', path: '/w', hostId: 'local' }), ['ws'])
+  assert.deepEqual(titles({ id: 'p9::/w', path: '/w', hostId: 'ssh:h' }), [])
   assert.deepEqual(titles({ id: 'folder:f1', path: undefined }), ['folder'])
   assert.deepEqual(titles({ id: 'folder:none', path: undefined }), [])
   assert.deepEqual(titles(undefined), [])
