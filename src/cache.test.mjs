@@ -1,6 +1,6 @@
 // Run: node --test
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -41,6 +41,8 @@ test('cacheOf: a /compact after the last response drops fill and cache', () => {
   // Orca's report from after the compaction is the new context.
   assert.deepEqual(contextFill({ usedTokens: 1, windowTokens: 2, capturedAt: at + 1 }, compacted), { tokens: 1, window: 2 })
   assert.equal(plain(render({ title: 'a', context: null, cache: compacted }, t0)), '❄ Cache cold since ' + new Date(at).toTimeString().slice(0, 5))
+  // A response after the /compact is the new context.
+  assert.equal(cacheOf(text + '\n' + usage('2026-12-09T09:59:00Z', { input_tokens: 7 })).tokens, 7)
 })
 
 test('contextFill: the transcript wins when newer than the report, the window stays', () => {
@@ -68,6 +70,15 @@ test('render: weather and countdown in two items, sizes in the tooltip', () => {
   assert.equal(render({ title: 'a', cache: null }, t0).cache.tooltip, 'No cached prompt')
   // Orca cuts status bar text at 64 characters.
   assert.ok(Object.values(render({ title: 'a', context: fill(95), cache: ago(120) }, t0)).every(i => !i.text || i.text.length <= 64))
+})
+
+test('render: where each forecast starts, and the last minute in seconds', () => {
+  const at = (percent) => plain({ context: render({ context: fill(percent) }, t0).context })
+  assert.deepEqual([24, 25, 49, 50, 74, 75, 89, 90, 100].map(at), ['☀ Clear 24%', '☁ Cloudy 25%', '☁ Cloudy 49%', '☂ Showers 50%', '☂ Showers 74%',
+    '☇ Storm 75%', '☇ Storm 89%', '↯ Compact soon 90%', '↯ Compact soon 100%'])
+  assert.equal(render({ context: { tokens: 500, window: 1_000_000 } }, t0).context.tooltip, '500 / 1M of context')
+  assert.equal(plain(render({ cache: ago(59.5) }, t0)), '◔ Cache 30s')
+  assert.match(plain(render({ cache: ago(60) }, t0)), /^❄ Cache cold since/)
 })
 
 test('chatsIn: exact workspace id first, else the same folder but not a named workspace in it', () => {
@@ -106,20 +117,26 @@ test('sessionCache: finds the last response behind a line longer than the first 
   assert.equal(sessionCache({ id: 'big', home })?.tokens, 5)
 })
 
-test('sessionCache: a transcript that grew is read again', () => {
+test('sessionCache: a transcript is read again only when its size or time changed', () => {
   const home = mkdtempSync(join(tmpdir(), 'cw-'))
   mkdirSync(join(home, 'projects/p'), { recursive: true })
   const file = join(home, 'projects/p/grow.jsonl')
   const line = tokens => JSON.stringify({ type: 'assistant', timestamp: '2026-01-01T00:00:00Z', message: { usage: { input_tokens: tokens } } }) + '\n'
-  writeFileSync(file, line(5))
-  assert.equal(sessionCache({ id: 'grow', home })?.tokens, 5)
-  writeFileSync(file, line(5) + line(7))
-  assert.equal(sessionCache({ id: 'grow', home })?.tokens, 7)
+  const after = (text, time) => {
+    writeFileSync(file, text)
+    utimesSync(file, time, time)
+    return sessionCache({ id: 'grow', home })?.tokens
+  }
+  assert.equal(after(line(5), 1000), 5)
+  assert.equal(after(line(6), 1000), 5)
+  assert.equal(after(line(6), 2000), 6)
+  assert.equal(after(line(6) + line(7), 2000), 7)
 })
 
 test('dataDir: Orca\'s folder on each OS', () => {
   assert.equal(dataDir('darwin', {}, '/Users/a'), join('/Users/a', 'Library/Application Support/orca'))
   assert.equal(dataDir('win32', { APPDATA: join('C:', 'Users', 'a', 'AppData', 'Roaming') }, 'x'), join('C:', 'Users', 'a', 'AppData', 'Roaming', 'orca'))
+  assert.equal(dataDir('win32', {}, 'x'), join('x', 'AppData', 'Roaming', 'orca'))
   assert.equal(dataDir('linux', {}, '/home/a'), join('/home/a/.config/orca'))
   assert.equal(dataDir('darwin', { ORCA_USER_DATA_PATH: '/elsewhere' }, '/Users/a'), '/elsewhere')
   assert.equal(dataDir('linux', { XDG_CONFIG_HOME: '/cfg' }, '/home/a'), join('/cfg/orca'))
@@ -130,6 +147,9 @@ test('findTranscript: under the account home, in any project folder', () => {
   mkdirSync(join(home, 'projects', '-some-project'), { recursive: true })
   writeFileSync(join(home, 'projects', '-some-project', 'abc.jsonl'), '')
   assert.equal(findTranscript({ id: 'abc', home }), join(home, 'projects', '-some-project', 'abc.jsonl'))
+  mkdirSync(join(home, '.claude/projects/-p'), { recursive: true })
+  writeFileSync(join(home, '.claude/projects/-p/def.jsonl'), '')
+  assert.equal(findTranscript({ id: 'def', home }), join(home, '.claude/projects/-p/def.jsonl'))
   assert.equal(findTranscript({ id: 'nope-' + Date.now(), home }), null)
 })
 
@@ -146,8 +166,9 @@ test("openChats: open Claude tabs only, with the last report after the last /cle
     create table journal_chat_state (session_id text, epoch text);
     create table journal_items (session_id text, epoch text, ordinal int, sequence int, hidden int, context_window int, context_clear int, payload_json text);
     insert into agent_session_records values ('s1', 'n1', ${q(rec('claude', 'kept'))}), ('s2', 'n2', ${q(rec('codex', 'codex'))}),
-      ('s3', 'n3', ${q(rec('claude', 'closed'))}), ('s4', 'n4', ${q(rec('claude', 'cleared'))});
-    insert into agent_session_tabs values ('t1', 's1', 0), ('t2', 's2', 1), ('t4', 's4', 2);
+      ('s3', 'n3', ${q(rec('claude', 'closed'))}), ('s4', 'n4', ${q(rec('claude', 'cleared'))}),
+      ('s5', null, ${q(rec('claude', 'not started'))});
+    insert into agent_session_tabs values ('t1', 's1', 0), ('t2', 's2', 1), ('t4', 's4', 2), ('t5', 's5', 3);
     insert into journal_chat_state values ('s1', 'e2'), ('s4', 'e1');
     insert into journal_items values
       ('s1', 'e1', 9, 9, 0, 1, 0, ${q(report(999, 9))}),
@@ -155,6 +176,8 @@ test("openChats: open Claude tabs only, with the last report after the last /cle
       ('s1', 'e2', 2, 2, 0, 1, 0, ${q(report(200, 2))}),
       ('s1', 'e2', 3, 3, 1, 1, 0, ${q(report(300, 3))}),
       ('s1', 'e2', 4, 4, 0, 1, 0, ${q(estimate)}),
+      ('s1', 'e2', 5, 5, 0, 0, 0, ${q(report(400, 5))}),
+      ('s1', 'e2', 6, 6, 1, 0, 1, '{}'),
       ('s4', 'e1', 1, 1, 0, 1, 0, ${q(report(500, 1))}),
       ('s4', 'e1', 2, 2, 0, 0, 1, '{}');`)
   conn.close()
