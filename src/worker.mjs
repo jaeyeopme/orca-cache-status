@@ -23,13 +23,13 @@ export default function activate(orca) {
       const focusedId = (await orca.host.call('workspace.readContext'))?.workspaceId
       // Folder workspaces (`folder:…`) are not in workspace.list; they match by id alone.
       const { workspaces } = await orca.host.call('workspace.list')
-      const chats = chatsIn(await openChats(), focusedId && { ...workspaces.find(w => w.id === focusedId), id: focusedId })
-      let rows = chats.map(c => {
+      const workspace = focusedId && { ...workspaces.find(w => w.id === focusedId), id: focusedId }
+      let rows = chatsIn(await openChats(), workspace).map(c => {
         const cache = sessionCache(c)
         return { context: contextFill(c.usage, cache), cache }
       })
-      // shortcut: a workspace on a paired server looks like a local one with no chat, so every chat-less workspace asks the servers; skip when Orca says where a workspace lives.
-      if (!rows.length && focusedId) {
+      // shortcut: a paired server's workspace is not in workspace.list, but neither is a local `folder:…` one, so without a chat that asks the servers too; skip it when Orca lists it.
+      if (!rows.length && focusedId && workspace.hostId !== 'local') {
         // Nothing to draw yet clears the bar: it still shows the chat of the workspace just left.
         await show(remembered(focusedId) ?? [])
         rows = await remoteRows(focusedId).catch(err => {

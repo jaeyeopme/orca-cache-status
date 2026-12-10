@@ -84,6 +84,14 @@ test('the same path on another machine does not show the chat of this one', asyn
   assert.equal(await start(t, one).look({ ...one, id: 'identity:there', hostId: 'ssh:h' }), '')
 })
 
+test('a workspace of this machine without a chat, or none in focus, shows nothing and asks no server', async t => {
+  serve({ id: 'i', state: 'on' })
+  const { look } = start(t, one)
+  assert.equal(await look({ id: 'p::/empty', path: '/empty', hostId: 'local' }), '')
+  assert.equal(await look({}), '')
+  assert.equal(servers[0].asked, undefined)
+})
+
 test("an unreadable DB shows as 'Cache ?' alone", async t => {
   const { look } = start(t, one)
   await look(one)
