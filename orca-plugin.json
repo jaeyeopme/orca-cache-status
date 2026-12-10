@@ -8,7 +8,7 @@
   "icon": "docs/icon.png",
   "cover": {
     "path": "docs/cover.png",
-    "alt": "The five forecasts from Clear to Compact soon with the context fill each starts at, above the status bar text: Showers 62%, Cache 28m"
+    "alt": "Context Weather: a glance, not a dashboard. The five forecasts from Clear to Compact soon, above the status bar text: Showers 62%, Cache 28m"
   },
   "engines": {
     "orca": ">=1.4.262"
