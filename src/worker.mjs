@@ -19,16 +19,16 @@ export default function activate(orca) {
     // A tick that a newer one overtook draws nothing: asking a server takes longer than reading this machine.
     const show = async rows => mine === ticks && draw(render(latestOf(rows), Date.now()))
     try {
-      // Asked every tick: the worker starts without an event, so remembering the last one leaves the bar empty after a restart.
+      // Asked every tick, not kept from the event: an Orca older than 1.4.304 may send a restarted worker none, which left the bar empty.
       const focusedId = (await orca.host.call('workspace.readContext'))?.workspaceId
-      // Folder workspaces (`folder:…`) are not in workspace.list; they match by id alone.
+      // Some folder workspaces (`folder:…`) are not in workspace.list; they match by id alone.
       const { workspaces } = await orca.host.call('workspace.list')
       const workspace = focusedId && { ...workspaces.find(w => w.id === focusedId), id: focusedId }
       let rows = chatsIn(await openChats(), workspace).map(c => {
         const cache = sessionCache(c)
         return { context: contextFill(c.usage, cache), cache }
       })
-      // shortcut: a paired server's workspace is not in workspace.list, but neither is a local `folder:…` one, so without a chat that asks the servers too; skip it when Orca lists it.
+      // shortcut: a paired server's workspace is not in workspace.list, but some local `folder:…` ones aren't either or have no host there, so without a chat those ask the servers too; skip them when Orca names their host.
       if (!rows.length && focusedId && workspace.hostId !== 'local') {
         // Nothing to draw yet clears the bar: it still shows the chat of the workspace just left.
         await show(remembered(focusedId) ?? [])

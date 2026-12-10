@@ -23,7 +23,7 @@ const QUERY = `select r.adopted_native_id as id,
   json_extract(r.record_json, '$.conversationName') as title,
   json_extract(r.record_json, '$.accountHome.path') as home,
   json_extract(r.record_json, '$.location.workspaceId') as workspaceId,
-  -- The context of the newest turn with a window (a running one has it only when it changed), none from before a /clear.
+  -- The context of the newest turn with a window (a running one can still lack it), none from before a /clear.
   (select json_extract(i.payload_json, '$.body.contextUsage')
      from journal_items i join journal_chat_state c on c.session_id = i.session_id and c.epoch = i.epoch
      where i.session_id = r.session_id and i.hidden = 0 and i.context_window = 1
