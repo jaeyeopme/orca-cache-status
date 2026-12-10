@@ -1,12 +1,18 @@
 # Context Weather
 
-An [Orca](https://github.com/stablyai/orca) plugin that shows the Claude chat of the focused workspace in the status bar:
+**A glance, not a dashboard.**
+
+Context Weather answers two questions about the Claude chat you're in: how full is the context, and is the prompt cache still warm? It does that with two small items in [Orca](https://github.com/stablyai/orca)'s status bar. No panel, no charts, no cost reports, nothing to configure.
+
+I made it because I wanted to know when to compact, not study my token usage.
 
 | | |
 |---|---|
 | Plenty of room, cache fresh | ![Clear 21%, Cache 59m](docs/clear.png) |
 | Filling up, cache half gone | ![Showers 62%, Cache 28m](docs/showers.png) |
 | Nearly full, cache expired | ![Compact soon 93%, Cache cold since 18:10](docs/cold.png) |
+
+It follows the focused workspace; with several chats open there, it shows the latest.
 
 - **Context**: how full the context window is, as a forecast (☀ Clear, ☁ Cloudy, ☂ Showers, ☇ Storm, ↯ Compact soon). Hover for the token counts.
 - **Cache**: time left before the prompt cache expires. The pie empties as it runs out (◕ ◑ ◔); once cold it reads `❄ Cache cold since 18:10` (after a day the date, `since Dec 3`), and the next message re-reads the whole context.
