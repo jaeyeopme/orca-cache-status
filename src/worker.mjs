@@ -31,6 +31,7 @@ export default function activate(orca) {
       }
       await show(rows)
     } catch (err) {
+      if (mine !== ticks) return
       const tooltip = String(err?.message ?? err)
       await orca.host.call('statusBar.update', { id: 'cache', visible: true, text: '○ \u00A0Cache ?', tooltip })
     }
