@@ -113,11 +113,12 @@ async function link(c, env) {
 }
 
 // A chat's row ({ context, cache }, as render takes it) from the tail page of agentSession.history, null when it has no usage yet.
-// A running turn starts without usage, then has an estimate without the window: `before`, the chat's last row, fills both in.
+// A turn starts without usage, then has an estimate without the window, and its report only after the end: `before`, the chat's last row, fills in.
 // shortcut: the TTL is not in the reply, so 1 h is assumed; wrong for an account on the 5-minute cache.
+// shortcut: after a change to a model with another window the first turn counts by the old one until its report; ask for the turn before it if that matters.
 export function rowOf(page, before = null) {
   const turn = page?.latestTurn, usage = turn?.turn?.contextUsage, used = usage?.used
-  if (!used) return turn?.turn?.state === 'running' ? before : null
+  if (!used) return turn ? before : null
   const tokens = used.kind === 'report' ? used.usedTokens : used.kind === 'estimate' ? Object.values(used.usage).reduce((a, b) => a + b, 0) : 0
   const window = used.windowTokens ?? usage.window?.tokens ?? before?.context?.window
   // A compaction leaves a status item in its turn: new context, and a cold cache while nothing in the turn came after it.
@@ -140,8 +141,7 @@ const known = new Map()
 // To draw at once while remoteRows asks again.
 export const remembered = workspaceId => last.get(workspaceId)?.rows
 
-// What tells that idle chats are as they were: agent.list's updatedAt is the time of the chat's last context report.
-// null while any chat is mid-turn, where the fill moves without it.
+// What tells that idle chats are as they were, null while any chat is mid-turn, where the fill moves without updatedAt.
 export const stampOf = chats => chats.every(a => a.state === 'done') ? chats.map(a => a.orcaSessionId + '@' + a.updatedAt).join() : null
 
 // Rows of the Claude chats open in a workspace on a paired server, [] when no server in reach has it.
@@ -168,6 +168,8 @@ async function rowsOn(c, env, workspaceId) {
     known.set(id, row)
     return row
   }).filter(Boolean)
-  last.set(workspaceId, { rows, stamp })
+  // updatedAt is the end of the last turn, whose report comes ~0.1 s later: without it the next tick asks again.
+  const reported = pages.every(p => p.page?.latestTurn?.turn?.contextUsage?.used?.kind === 'report')
+  last.set(workspaceId, { rows, stamp: reported && stamp })
   return rows
 }

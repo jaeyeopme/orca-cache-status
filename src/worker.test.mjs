@@ -140,6 +140,28 @@ test('a turn without a response, failed or a mere command, does not warm the cac
   assert.equal(await after({ outcome: 'success', durationMs: 1384 }), '☁ Cloudy 25% ◕ Cache 59m')
 })
 
+test('a report that comes just after its turn ended still shows, for a server chat', async t => {
+  const ws = { id: 'r::ended' }, agent = chat(ws, 'ended'), pages = { ended: page(100_000, ago(10)) }
+  serve({ id: 'j', state: 'on', agents: [agent], pages })
+  const { look } = start(t, one)
+  await look(ws)
+  const ends = (turn, ...items) => {
+    agent.updatedAt++
+    pages.ended = { items, latestTurn: { itemId: 't', turn: { state: 'completed', ...turn } } }
+    return look(ws)
+  }
+  // updatedAt stays as it is.
+  const reports = tokens => {
+    pages.ended.latestTurn.turn.contextUsage = page(tokens, ago(1)).latestTurn.turn.contextUsage
+    return look(ws)
+  }
+  assert.equal(await ends({ durationMs: 109 }), '☁ Cloudy 25% ◕ Cache 50m')
+  assert.equal(await reports(120_000), '☁ Cloudy 30% ◕ Cache 50m')
+  const compaction = { observedAt: ago(1), body: { presentation: 'compaction' }, turnScope: { turnItemId: 't' } }, cold = '❄ Cache cold since ' + hhmm(ago(1))
+  assert.equal(await ends({ contextUsage: { used: { kind: 'unknown', capturedAt: ago(1) } } }, compaction), cold)
+  assert.equal(await reports(40_000), '☀ Clear 10% ' + cold)
+})
+
 test("an idle server chat's history is asked for again only after it changed", async t => {
   const ws = { id: 'r::idle' }, agent = chat(ws, 'idle'), pages = { idle: page(100_000, ago(10)) }
   serve({ id: 'c', state: 'on', agents: [agent], pages })
