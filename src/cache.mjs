@@ -5,7 +5,12 @@ import { DatabaseSync } from 'node:sqlite'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-export const DB = join(homedir(), 'Library/Application Support/orca/agent-session-domain.db')
+// Orca's data folder (Electron's userData) on each OS.
+export const dataDir = (platform = process.platform, env = process.env, home = homedir()) =>
+  platform === 'darwin' ? join(home, 'Library/Application Support/orca')
+  : platform === 'win32' ? join(env.APPDATA || join(home, 'AppData/Roaming'), 'orca')
+  : join(env.XDG_CONFIG_HOME || join(home, '.config'), 'orca')
+export const DB = join(dataDir(), 'agent-session-domain.db')
 const HOUR = 3600_000
 const TAIL_BYTES = 512 * 1024
 // shortcut: gives up past 32MB from the end (shows plain "cache cold"); read the whole file if that turns up.

@@ -1,11 +1,11 @@
 // Run: node --test src/
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
-import { cacheOf, chatsIn, contextFill, findTranscript, openChats, render, sessionCache } from './cache.mjs'
+import { cacheOf, chatsIn, contextFill, dataDir, findTranscript, openChats, render, sessionCache } from './cache.mjs'
 
 const HOUR = 3600_000
 const t0 = Date.parse('2026-12-09T10:00:00Z')
@@ -76,11 +76,13 @@ test('chatsIn: exact workspace id first, else the same folder but not a named wo
     { title: 'obs', workspaceId: 'p2::/o' },
     { title: 'bike', workspaceId: 'p2::/o::workspace:x' },
     { title: 'folder', workspaceId: 'folder:f1' },
+    { title: 'win', workspaceId: 'p3::C:\\Users\\a\\repo' },
   ]
   const titles = (ws) => chatsIn(chats, ws).map((c) => c.title)
   assert.deepEqual(titles({ id: 'p2::/o::workspace:x', path: '/o' }), ['bike'])
   assert.deepEqual(titles({ id: 'p2::/o', path: '/o' }), ['obs'])
   assert.deepEqual(titles({ id: 'identity:wt2:local:z', path: '/w' }), ['ws'])
+  assert.deepEqual(titles({ id: 'identity:wt2:local:y', path: 'C:\\Users\\a\\repo' }), ['win'])
   assert.deepEqual(titles({ id: 'folder:f1', path: undefined }), ['folder'])
   assert.deepEqual(titles({ id: 'folder:none', path: undefined }), [])
   assert.deepEqual(titles(undefined), [])
@@ -105,6 +107,13 @@ test('sessionCache: a transcript that grew is read again', () => {
   assert.equal(sessionCache({ id: 'grow', home })?.tokens, 7)
 })
 
+test('dataDir: Orca\'s folder on each OS', () => {
+  assert.equal(dataDir('darwin', {}, '/Users/a'), join('/Users/a', 'Library/Application Support/orca'))
+  assert.equal(dataDir('win32', { APPDATA: join('C:', 'Users', 'a', 'AppData', 'Roaming') }, 'x'), join('C:', 'Users', 'a', 'AppData', 'Roaming', 'orca'))
+  assert.equal(dataDir('linux', {}, '/home/a'), join('/home/a/.config/orca'))
+  assert.equal(dataDir('linux', { XDG_CONFIG_HOME: '/cfg' }, '/home/a'), join('/cfg/orca'))
+})
+
 test('findTranscript: under the account home, in any project folder', () => {
   const home = mkdtempSync(join(tmpdir(), 'context-weather-'))
   mkdirSync(join(home, 'projects', '-some-project'), { recursive: true })
@@ -119,7 +128,8 @@ test("openChats: open Claude tabs only, with the last report after the last /cle
   const report = (used, at) => JSON.stringify({ body: { contextUsage: { used: { kind: 'report', usedTokens: used, windowTokens: 400000, capturedAt: at } } } })
   const estimate = JSON.stringify({ body: { contextUsage: { used: { kind: 'estimate', usage: {} } } } })
   const q = (s) => "'" + s.replaceAll("'", "''") + "'"
-  execFileSync('/usr/bin/sqlite3', [db, `
+  const conn = new DatabaseSync(db)
+  conn.exec(`
     create table agent_session_records (session_id text, adopted_native_id text, record_json text);
     create table agent_session_tabs (tab_id text, session_id text, position int);
     create table journal_chat_state (session_id text, epoch text);
@@ -135,7 +145,8 @@ test("openChats: open Claude tabs only, with the last report after the last /cle
       ('s1', 'e2', 3, 3, 1, 1, 0, ${q(report(300, 3))}),
       ('s1', 'e2', 4, 4, 0, 1, 0, ${q(estimate)}),
       ('s4', 'e1', 1, 1, 0, 1, 0, ${q(report(500, 1))}),
-      ('s4', 'e1', 2, 2, 0, 0, 1, '{}');`])
+      ('s4', 'e1', 2, 2, 0, 0, 1, '{}');`)
+  conn.close()
   const chats = await openChats(db)
   assert.deepEqual(chats.map((c) => [c.title, c.id, c.report?.usedTokens ?? null]), [['kept', 'n1', 200], ['cleared', 'n4', null]])
   assert.deepEqual(chats[0].report, { usedTokens: 200, windowTokens: 400000, capturedAt: 2 })
