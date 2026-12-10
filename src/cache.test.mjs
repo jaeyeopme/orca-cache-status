@@ -92,7 +92,7 @@ test('render: where each forecast starts, and the last minute in seconds', () =>
   assert.match(plain(render({ cache: ago(60) }, t0)), /^❄ Cache cold since/)
 })
 
-test('chatsIn: exact workspace id first, else the same folder but not a named workspace in it', () => {
+test('chatsIn: the exact workspace id, for a git worktree the same folder but not a named workspace in it', () => {
   const chats = [
     { title: 'ws', workspaceId: 'p1::/w' },
     { title: 'obs', workspaceId: 'p2::/o' },
@@ -106,10 +106,12 @@ test('chatsIn: exact workspace id first, else the same folder but not a named wo
   assert.deepEqual(titles({ id: 'identity:wt2:local:z', path: '/w' }), ['ws'])
   assert.deepEqual(titles({ id: 'identity:wt2:local:x', path: '/o' }), ['obs'])
   assert.deepEqual(titles({ id: 'identity:wt2:local:y', path: 'C:\\Users\\a\\repo' }), ['win'])
-  assert.deepEqual(titles({ id: 'p9::/w', path: '/w', hostId: 'local' }), ['ws'])
-  assert.deepEqual(titles({ id: 'p9::/w', path: '/w', hostId: 'ssh:h' }), [])
+  assert.deepEqual(titles({ id: 'identity:wt2:local:z', path: '/w', hostId: 'local' }), ['ws'])
+  assert.deepEqual(titles({ id: 'identity:wt2:h:z', path: '/w', hostId: 'ssh:h' }), [])
+  // Without a chat of its own a named workspace must not show the one of the folder it is in.
+  assert.deepEqual(titles({ id: 'p1::/w::workspace:y', path: '/w', hostId: 'local' }), [])
   assert.deepEqual(titles({ id: 'folder:f1', path: undefined }), ['folder'])
-  assert.deepEqual(titles({ id: 'folder:none', path: undefined }), [])
+  assert.deepEqual(titles({ id: 'identity:unlisted', path: undefined }), [])
   assert.deepEqual(titles(undefined), [])
 })
 

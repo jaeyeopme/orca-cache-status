@@ -81,7 +81,7 @@ test('of two chats the one compacted last shows', async t => {
 
 test('the same path on another machine does not show the chat of this one', async t => {
   serve()
-  assert.equal(await start(t, one).look({ ...one, id: 'r::one', hostId: 'ssh:h' }), '')
+  assert.equal(await start(t, one).look({ ...one, id: 'identity:there', hostId: 'ssh:h' }), '')
 })
 
 test("an unreadable DB shows as 'Cache ?' alone", async t => {
