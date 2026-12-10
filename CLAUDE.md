@@ -11,6 +11,7 @@ No build step and no dependencies: plain ESM run by Orca as a trusted worker (`o
   `openChats` → `chatsIn` (focused workspace) → `sessionCache` + `contextFill` per chat → `render` → one `statusBar.update` per item.
 - `src/remote.mjs` is the fallback when the focused workspace has no local chat: `remoteRows(workspaceId)` asks the paired servers, the pure `rowOf(page)` turns a reply into the row `render` takes.
 - `src/cache.mjs` holds all the logic. `render(row, now)` and `cacheOf(text)` are pure, so they are tested without Orca; the I/O functions take a path (`openChats(db)`, `findTranscript({ id, home })`) so tests point them at temp files.
+- `src/worker.test.mjs` runs the whole worker against the fake Orca in `src/fixtures.mjs` (real files and SQLite, fake host and servers) and checks the bar's text. The fake has no encryption and its schema and replies are copies: after an Orca update look at a real chat and a real server too.
 - The keys `render` returns are the `statusBarItems` ids in `orca-plugin.json`; change them together.
 
 ## Where the data comes from

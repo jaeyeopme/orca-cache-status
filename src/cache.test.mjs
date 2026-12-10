@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { cacheOf, chatsIn, contextFill, dataDir, findTranscript, latestOf, openChats, render, sessionCache } from './cache.mjs'
+import { makeDb, record, report, used } from './fixtures.mjs'
 
 const HOUR = 3600_000
 const t0 = Date.parse('2026-12-09T10:00:00Z')
@@ -155,32 +155,22 @@ test('findTranscript: under the account home, in any project folder', () => {
 
 test("openChats: open Claude tabs only, with the last report after the last /clear", async () => {
   const db = join(mkdtempSync(join(tmpdir(), 'context-weather-')), 'orca.db')
-  const rec = (provider, title) => JSON.stringify({ provider, conversationName: title, accountHome: { path: '/h' }, location: { workspaceId: 'p::/w' } })
-  const report = (used, at) => JSON.stringify({ body: { contextUsage: { used: { kind: 'report', usedTokens: used, windowTokens: 400000, capturedAt: at } } } })
-  const estimate = JSON.stringify({ body: { contextUsage: { used: { kind: 'estimate', usage: {} } } } })
-  const q = (s) => "'" + s.replaceAll("'", "''") + "'"
-  const conn = new DatabaseSync(db)
-  conn.exec(`
-    create table agent_session_records (session_id text, adopted_native_id text, record_json text);
-    create table agent_session_tabs (tab_id text, session_id text, position int);
-    create table journal_chat_state (session_id text, epoch text);
-    create table journal_items (session_id text, epoch text, ordinal int, sequence int, hidden int, context_window int, context_clear int, payload_json text);
-    insert into agent_session_records values ('s1', 'n1', ${q(rec('claude', 'kept'))}), ('s2', 'n2', ${q(rec('codex', 'codex'))}),
-      ('s3', 'n3', ${q(rec('claude', 'closed'))}), ('s4', 'n4', ${q(rec('claude', 'cleared'))}),
-      ('s5', null, ${q(rec('claude', 'not started'))});
+  makeDb(db, `
+    insert into agent_session_records values ('s1', 'n1', ${record('kept')}), ('s2', 'n2', ${record('codex', { provider: 'codex' })}),
+      ('s3', 'n3', ${record('closed')}), ('s4', 'n4', ${record('cleared')}),
+      ('s5', null, ${record('not started')});
     insert into agent_session_tabs values ('t1', 's1', 0), ('t2', 's2', 1), ('t4', 's4', 2), ('t5', 's5', 3);
     insert into journal_chat_state values ('s1', 'e2'), ('s4', 'e1');
     insert into journal_items values
-      ('s1', 'e1', 9, 9, 0, 1, 0, ${q(report(999, 9))}),
-      ('s1', 'e2', 1, 1, 0, 1, 0, ${q(report(100, 1))}),
-      ('s1', 'e2', 2, 2, 0, 1, 0, ${q(report(200, 2))}),
-      ('s1', 'e2', 3, 3, 1, 1, 0, ${q(report(300, 3))}),
-      ('s1', 'e2', 4, 4, 0, 1, 0, ${q(estimate)}),
-      ('s1', 'e2', 5, 5, 0, 0, 0, ${q(report(400, 5))}),
+      ('s1', 'e1', 9, 9, 0, 1, 0, ${report(999, 9)}),
+      ('s1', 'e2', 1, 1, 0, 1, 0, ${report(100, 1)}),
+      ('s1', 'e2', 2, 2, 0, 1, 0, ${report(200, 2)}),
+      ('s1', 'e2', 3, 3, 1, 1, 0, ${report(300, 3)}),
+      ('s1', 'e2', 4, 4, 0, 1, 0, ${used({ kind: 'estimate', usage: {} })}),
+      ('s1', 'e2', 5, 5, 0, 0, 0, ${report(400, 5)}),
       ('s1', 'e2', 6, 6, 1, 0, 1, '{}'),
-      ('s4', 'e1', 1, 1, 0, 1, 0, ${q(report(500, 1))}),
+      ('s4', 'e1', 1, 1, 0, 1, 0, ${report(500, 1)}),
       ('s4', 'e1', 2, 2, 0, 0, 1, '{}');`)
-  conn.close()
   const chats = await openChats(db)
   assert.deepEqual(chats.map((c) => [c.title, c.id, c.report?.usedTokens ?? null]), [['kept', 'n1', 200], ['cleared', 'n4', null]])
   assert.deepEqual(chats[0].report, { usedTokens: 200, windowTokens: 400000, capturedAt: 2 })

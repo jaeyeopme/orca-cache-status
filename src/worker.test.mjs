@@ -1,6 +1,165 @@
+// The worker as Orca runs it, against a fake Orca: files and SQLite are real, the host and the servers are not.
 import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
-import activate, { deactivate } from './worker.mjs'
+import { setImmediate as settled } from 'node:timers/promises'
+import { fakeServers, makeDb, record, report } from './fixtures.mjs'
+
+const dir = mkdtempSync(join(tmpdir(), 'context-weather-'))
+// Before the worker loads, as it works out Orca's folder once. HOME and USERPROFILE keep it off the real ~/.claude.
+process.env.ORCA_USER_DATA_PATH = process.env.HOME = process.env.USERPROFILE = dir
+const servers = fakeServers(dir)
+const { default: activate, deactivate } = await import('./worker.mjs')
+
+const t0 = Date.parse('2026-12-10T10:00:00Z')
+const ago = min => t0 - min * 60_000
+const hhmm = ms => new Date(ms).toTimeString().slice(0, 5)
+
+// Two workspaces on this machine: `one` with a chat, `two` with a chat that answered and a later one that was compacted.
+const one = { id: 'identity:one', path: join(dir, 'one'), hostId: null }, two = { id: 'identity:two', path: join(dir, 'two'), hostId: 'local' }
+const db = join(dir, 'agent-session-domain.db')
+makeDb(db, `
+  insert into agent_session_records values ('s1', 'n1', ${record('one', { workspaceId: 'p::' + one.path })}),
+    ('s2', 'n2', ${record('answered', { workspaceId: 'p::' + two.path })}), ('s3', 'n3', ${record('compacted', { workspaceId: 'p::' + two.path })});
+  insert into agent_session_tabs values ('t1', 's1', 0), ('t2', 's2', 1), ('t3', 's3', 2);
+  insert into journal_chat_state values ('s1', 'e');
+  insert into journal_items values ('s1', 'e', 1, 1, 0, 1, 0, ${report(40_000, ago(30))});`)
+const transcript = (id, ...lines) => writeFileSync(join(dir, '.claude/projects/-p', id + '.jsonl'), lines.map(l => JSON.stringify(l) + '\n').join(''))
+const answer = (at, tokens) => ({ type: 'assistant', timestamp: new Date(at), message: { usage: { input_tokens: tokens, cache_creation: { ephemeral_1h_input_tokens: 1 } } } })
+mkdirSync(join(dir, '.claude/projects/-p'), { recursive: true })
+transcript('n1', answer(ago(10), 84_000))
+transcript('n2', answer(ago(10), 1000))
+transcript('n3', answer(ago(20), 1000), { type: 'system', subtype: 'compact_boundary', timestamp: new Date(ago(5)) })
+
+// Starts the worker at t0 with a workspace in focus. look() focuses another and returns what the bar shows after that tick;
+// `drawn` is every text drawn since.
+function start(t, focused) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: t0 })
+  const items = {}, drawn = []
+  let tick
+  activate({
+    events: { on: (_, f) => (tick = f) },
+    host: { call: async (method, item) => {
+      if (method === 'workspace.readContext') return { workspaceId: focused.id }
+      if (method === 'workspace.list') return { workspaces: [one, two, focused] }
+      items[item.id] = item
+      if (item.visible) drawn.push(item.text)
+    } },
+  })
+  t.after(deactivate)
+  const shown = () => ['context', 'cache'].map(id => items[id]).filter(i => i?.visible).map(i => i.text.replace(/[\uFE0E\u00A0]/g, '')).join(' ')
+  const look = async workspace => {
+    focused = workspace
+    drawn.length = 0
+    await tick()
+    return shown()
+  }
+  return { look, shown, drawn }
+}
+
+// A server's chat in `workspace` (agent.list's entry), and its history page with `tokens` used of 400k at `at`.
+const chat = (workspace, orcaSessionId, more) => ({ worktreeId: workspace.id, kind: 'chat', agent: 'claude', orcaSessionId, state: 'done', updatedAt: 1, ...more })
+const page = (tokens, at) => ({ items: [], latestTurn: { itemId: 't', turn: { state: 'done', contextUsage: { used: { kind: 'report', usedTokens: tokens, windowTokens: 400_000, capturedAt: at } } } } })
+const running = contextUsage => ({ items: [], latestTurn: { itemId: 't', turn: { state: 'running', contextUsage } } })
+const serve = (...list) => servers.splice(0, Infinity, ...list.map(s => ({ agents: [], pages: {}, ...s })))
+
+test('a chat on this machine shows without any event, and counts down', async t => {
+  const { shown } = start(t, one)
+  await settled()
+  assert.equal(shown(), '☀ Clear 21% ◕ Cache 50m')
+  t.mock.timers.tick(5 * 60_000)
+  await settled()
+  assert.equal(shown(), '☀ Clear 21% ◕ Cache 45m')
+})
+
+test('of two chats the one compacted last shows', async t => {
+  assert.equal(await start(t, one).look(two), '❄ Cache cold since ' + hhmm(ago(5)))
+})
+
+test('the same path on another machine does not show the chat of this one', async t => {
+  serve()
+  assert.equal(await start(t, one).look({ ...one, id: 'r::one', hostId: 'ssh:h' }), '')
+})
+
+test("an unreadable DB shows as 'Cache ?'", async t => {
+  renameSync(db, db + '.away')
+  t.after(() => renameSync(db + '.away', db))
+  assert.equal(await start(t, one).look(one), '○ Cache ?')
+})
+
+test("a server's Claude chat shows while other servers are off or silent", async t => {
+  const ws = { id: 'r::others' }
+  serve({ id: 'a-off', state: 'off' }, { id: 'a-silent', state: 'silent' }, { id: 'a-empty', state: 'on' }, {
+    id: 'a-on', state: 'on',
+    agents: [chat(ws, 'x', { agent: 'codex' }), chat(ws, 'y', { kind: 'terminal' }), chat(ws, 'c')],
+    pages: { x: page(300_000, ago(1)), y: page(300_000, ago(1)), c: page(100_000, ago(10)) },
+  })
+  assert.equal(await start(t, one).look(ws), '☁ Cloudy 25% ◕ Cache 50m')
+})
+
+test("a server chat keeps its figures when a turn starts, then follows the turn's estimate", async t => {
+  const ws = { id: 'r::turn' }, agent = chat(ws, 'turn'), pages = { turn: page(100_000, ago(10)) }
+  serve({ id: 'b', state: 'on', agents: [agent], pages })
+  const { look } = start(t, one)
+  assert.equal(await look(ws), '☁ Cloudy 25% ◕ Cache 50m')
+  agent.state = 'working'
+  pages.turn = running()
+  assert.equal(await look(ws), '☁ Cloudy 25% ◕ Cache 50m')
+  assert.equal(await look(ws), '☁ Cloudy 25% ◕ Cache 50m')
+  pages.turn = running({ used: { kind: 'estimate', usage: { cacheReadInputTokens: 200_000 }, capturedAt: ago(0) } })
+  assert.equal(await look(ws), '☂ Showers 50% ◕ Cache 60m')
+})
+
+test("an idle server chat's history is asked for again only after it changed", async t => {
+  const ws = { id: 'r::idle' }, agent = chat(ws, 'idle'), pages = { idle: page(100_000, ago(10)) }
+  serve({ id: 'c', state: 'on', agents: [agent], pages })
+  const { look } = start(t, one)
+  await look(ws)
+  await look(ws)
+  assert.deepEqual(servers[0].asked, ['agent.list', 'agentSession.history', 'agent.list'])
+  agent.updatedAt = 2
+  pages.idle = page(200_000, ago(0))
+  assert.equal(await look(ws), '☂ Showers 50% ◕ Cache 60m')
+})
+
+test('a server that goes away takes its chats off the bar until it is back', async t => {
+  const ws = { id: 'r::away' }
+  serve({ id: 'd', state: 'on', agents: [chat(ws, 'away')], pages: { away: page(100_000, ago(10)) } })
+  const { look, drawn } = start(t, one)
+  assert.equal(await look(ws), '☁ Cloudy 25% ◕ Cache 50m')
+  servers[0].state = 'off'
+  servers[0].socket.emit('close', 1006)
+  assert.equal(await look(ws), '')
+  // The last figures are drawn while the server is asked, but must not flash again on every tick after it failed.
+  assert.equal(drawn.length, 2)
+  await look(ws)
+  assert.deepEqual(drawn, [])
+  servers[0].state = 'on'
+  assert.equal(await look(ws), '☁ Cloudy 25% ◕ Cache 50m')
+})
+
+test('a server that never answers is given up before the next tick', async t => {
+  serve({ id: 'e', state: 'silent' })
+  const looking = start(t, one).look({ id: 'r::silent' })
+  await settled()
+  t.mock.timers.tick(4999)
+  assert.equal(await looking, '')
+  assert.ok(servers[0].socket.closed)
+})
+
+test('the connection to a server closes a minute after its chat left the view', async t => {
+  const ws = { id: 'r::left' }
+  serve({ id: 'f', state: 'on', agents: [chat(ws, 'left')], pages: { left: page(100_000, ago(10)) } })
+  const { look } = start(t, one)
+  await look(ws)
+  await look(one)
+  t.mock.timers.tick(59_000)
+  assert.ok(!servers[0].socket.closed)
+  t.mock.timers.tick(1000)
+  assert.ok(servers[0].socket.closed)
+})
 
 test('an overtaken tick draws nothing, whether it ends well or fails', async t => {
   t.after(deactivate)
