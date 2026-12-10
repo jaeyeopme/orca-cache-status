@@ -87,6 +87,7 @@ export function fakeServers(resources) {
   }
   for (const path of MODULES) put(path, 'module.exports = globalThis.fakeOrca')
   put('node_modules/ws/index.js', 'module.exports = globalThis.fakeOrca.WebSocket')
-  process.resourcesPath = resources
+  // Read-only on the Node inside Orca.
+  Object.defineProperty(process, 'resourcesPath', { value: resources })
   return servers
 }
