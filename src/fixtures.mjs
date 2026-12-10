@@ -36,7 +36,7 @@ const MODULES = [
   'shared/remote-runtime/remote-runtime-client-framing.js', 'shared/remote-runtime/remote-runtime-sealed-frame.js',
   'shared/remote-runtime/remote-runtime-client-capabilities.js', 'shared/remote-runtime/remote-runtime-memory-limits.js',
   'shared/remote-runtime/pairing/paired-runtime-connection.js',
-  'cli/runtime/profile/metadata.js', 'cli/runtime/pairing/runtime-remote-pairing.js',
+  'cli/runtime/pairing/runtime-remote-pairing.js',
 ]
 
 // Puts the client modules under `resources` and returns the saved servers, to fill per test:
@@ -68,8 +68,7 @@ export function fakeServers(resources) {
   globalThis.fakeOrca = {
     WebSocket,
     environmentStoreRunsInline: () => true,
-    getDefaultUserDataPath: () => resources,
-    listEnvironments: async () => servers.map(({ id }) => ({ id })),
+    listEnvironments: async dataDir => (dataDir === process.env.ORCA_USER_DATA_PATH ? servers : []).map(({ id }) => ({ id })),
     resolveRemoteConnection: async (_, __, id) => ({ endpoint: id }),
     createRemoteRuntimeClientHandshake: () => ({
       helloText: () => 'hello', sealAuth: async () => 'auth', classifyAuthReply: kind => ({ kind }), channel: { sealText: text => text },

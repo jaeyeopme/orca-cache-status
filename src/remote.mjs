@@ -3,6 +3,7 @@
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { dataDir } from './cache.mjs'
 
 const HOUR = 3600_000
 // Without these the server refuses chat methods.
@@ -22,7 +23,7 @@ function client() {
   const placement = require('../host-store/runtime-environment-store-execution.js')
   if (!placement.environmentStoreRunsInline()) placement.useInlineEnvironmentStoreForCli()
   return (orca = {
-    userData: require(join(out, 'cli/runtime/profile/metadata.js')).getDefaultUserDataPath(),
+    userData: dataDir(),
     listEnvironments: require('../host-store/runtime-environment-store.js').listEnvironments,
     resolve: require(join(out, 'cli/runtime/pairing/runtime-remote-pairing.js')).resolveRemoteConnection,
     handshake: require('../remote-runtime-client-framing.js').createRemoteRuntimeClientHandshake,
