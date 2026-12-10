@@ -122,7 +122,7 @@ export function rowOf(page, before = null) {
   const compaction = page.items?.find(i => i.body?.presentation === 'compaction' && i.turnScope?.turnItemId === turn.itemId)
   return {
     context: tokens > 0 && window > 0 ? { tokens, window } : null,
-    cache: compaction ? { compacted: true, compactedAt: compaction.observedAt } : used.capturedAt ? { lastAt: used.capturedAt, ttlMs: HOUR } : null,
+    cache: compaction ? { compacted: true, compactedAt: compaction.observedAt } : tokens > 0 ? { lastAt: used.capturedAt, ttlMs: HOUR } : null,
   }
 }
 
