@@ -8,11 +8,11 @@ Context Weather answers two questions about the Claude chat you're in: how full 
 
 I made it because I wanted to know when to compact, not study my token usage.
 
-| | |
+| When | Status bar |
 |---|---|
-| Plenty of room, cache fresh | ![Clear 21%, Cache 59m](docs/clear.png) |
-| Filling up, cache half gone | ![Showers 62%, Cache 28m](docs/showers.png) |
-| Nearly full, cache expired | ![Compact soon 93%, Cache cold since 18:10](docs/cold.png) |
+| Plenty of room, cache fresh | <img src="docs/clear.png" height="28" alt="Clear 21%, Cache 59m"> |
+| Filling up, cache half gone | <img src="docs/showers.png" height="28" alt="Showers 62%, Cache 28m"> |
+| Nearly full, cache expired | <img src="docs/cold.png" height="28" alt="Compact soon 93%, Cache cold since 18:10"> |
 
 It follows the focused workspace; with several chats open there, it shows the latest.
 
