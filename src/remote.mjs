@@ -115,7 +115,7 @@ async function link(c, env) {
 // A chat's row ({ context, cache }, as render takes it) from the tail page of agentSession.history, null when it has no usage yet.
 // A turn starts without usage, then has an estimate without the window, and its report only after the end: `before`, the chat's last row, fills in.
 // shortcut: the TTL is not in the reply, so 1 h is assumed; wrong for an account on the 5-minute cache.
-// shortcut: after a change to a model with another window the first turn counts by the old one until its report; ask for the turn before it if that matters.
+// shortcut: a chat first seen mid-turn has no window until its report, one that just changed its model the old window; ask for the turn before when that matters.
 export function rowOf(page, before = null) {
   const turn = page?.latestTurn, usage = turn?.turn?.contextUsage, used = usage?.used
   if (!used) return turn ? before : null
