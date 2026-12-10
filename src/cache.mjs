@@ -162,7 +162,7 @@ const hhmm = ms => new Date(ms).toTimeString().slice(0, 5)
 
 const short = n => (n >= 999_500 ? `${(n / 1e6).toFixed(1).replace('.0', '')}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n))
 
-// The status bar items for the focused workspace's chat ({ title, context, cache } or null) at `now`, by item id.
+// The status bar items for the focused workspace's chat ({ context, cache } or null) at `now`, by item id.
 // Two items, icon and text together: separate items sit ~20px apart in Orca.
 // shortcut: Orca doesn't tell plugins which chat tab is in front; with several chats in one workspace the caller picks the latest.
 export function render(row, now) {
@@ -187,6 +187,5 @@ export function render(row, now) {
     cacheText = `${COLD}${GAP}Cache cold` + (coldSince === null ? '' : ` since ${hhmm(coldSince)}`)
     if (coldSince !== null) cacheTip = `Expired ${hhmm(coldSince)}`
   }
-  const items = { context, cache: { visible: true, text: cacheText, tone: 'accent', tooltip: cacheTip } }
-  return items
+  return { context, cache: { visible: true, text: cacheText, tone: 'accent', tooltip: cacheTip } }
 }

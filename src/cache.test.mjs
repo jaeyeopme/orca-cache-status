@@ -45,7 +45,7 @@ test('cacheOf: a /compact after the last response drops fill and cache', () => {
   assert.equal(contextFill({ usedTokens: 1, windowTokens: 2, capturedAt: at - 1 }, compacted), null)
   // Orca's report from after the compaction is the new context.
   assert.deepEqual(contextFill({ usedTokens: 1, windowTokens: 2, capturedAt: at + 1 }, compacted), { tokens: 1, window: 2 })
-  assert.equal(plain(render({ title: 'a', context: null, cache: compacted }, t0)), '❄ Cache cold since ' + new Date(at).toTimeString().slice(0, 5))
+  assert.equal(plain(render({ context: null, cache: compacted }, t0)), '❄ Cache cold since ' + new Date(at).toTimeString().slice(0, 5))
   // A response that only names the record is no /compact.
   assert.equal(cacheOf(line({ type: 'assistant', timestamp: '2026-12-09T09:59:00Z', message: { content: [{ input: { pattern: 'compact_boundary' } }], usage: { input_tokens: 7 } } })).tokens, 7)
   // A response after the /compact is the new context.
@@ -61,22 +61,22 @@ test('contextFill: the transcript wins when newer than the report, the window st
 
 test('render: weather and countdown in two items, sizes in the tooltip', () => {
   assert.ok(Object.values(render(null, t0)).every(i => i.visible === false))
-  const warm = render({ title: 'a', context: fill(37), cache: ago(10) }, t0)
+  const warm = render({ context: fill(37), cache: ago(10) }, t0)
   assert.equal(plain(warm), '☁ Cloudy 37% ◕ Cache 50m')
   assert.equal(warm.context.tooltip, '148k / 400k of context')
   assert.match(warm.cache.tooltip, /^Expires \d\d:\d\d$/)
   assert.deepEqual(Object.keys(warm), ['context', 'cache'])
   assert.ok(Object.values(warm).every(i => i.tone === 'accent'))
-  assert.equal(plain(render({ title: 'a', context: fill(95), cache: ago(10) }, t0)), '↯ Compact soon 95% ◕ Cache 50m')
-  assert.equal(plain(render({ title: 'a', cache: ago(30) }, t0)), '◑ Cache 30m')
-  assert.equal(plain(render({ title: 'a', cache: ago(55) }, t0)), '◔ Cache 5m')
-  const cold = render({ title: 'a', context: fill(10), cache: ago(120) }, t0)
+  assert.equal(plain(render({ context: fill(95), cache: ago(10) }, t0)), '↯ Compact soon 95% ◕ Cache 50m')
+  assert.equal(plain(render({ cache: ago(30) }, t0)), '◑ Cache 30m')
+  assert.equal(plain(render({ cache: ago(55) }, t0)), '◔ Cache 5m')
+  const cold = render({ context: fill(10), cache: ago(120) }, t0)
   assert.match(plain(cold), /^☀ Clear 10% ❄ Cache cold since \d\d:\d\d$/)
   assert.match(cold.cache.tooltip, /^Expired \d\d:\d\d$/)
-  assert.equal(plain(render({ title: 'a', cache: null }, t0)), '❄ Cache cold')
-  assert.equal(render({ title: 'a', cache: null }, t0).cache.tooltip, 'No cached prompt')
+  assert.equal(plain(render({ cache: null }, t0)), '❄ Cache cold')
+  assert.equal(render({ cache: null }, t0).cache.tooltip, 'No cached prompt')
   // Orca cuts status bar text at 64 characters.
-  assert.ok(Object.values(render({ title: 'a', context: fill(95), cache: ago(120) }, t0)).every(i => !i.text || i.text.length <= 64))
+  assert.ok(Object.values(render({ context: fill(95), cache: ago(120) }, t0)).every(i => !i.text || i.text.length <= 64))
 })
 
 test('render: where each forecast starts, and the last minute in seconds', () => {
