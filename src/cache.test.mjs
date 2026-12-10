@@ -25,10 +25,10 @@ test('cacheOf: last main-thread response, TTL from the last cache write', () => 
   assert.deepEqual(cacheOf(text), { lastAt: Date.parse('2026-12-09T09:58:00Z'), tokens: 10, ttlMs: HOUR })
 })
 
-test("cacheOf: Claude Code's own notices are not responses", () => {
-  const notice = line({ type: 'assistant', timestamp: '2026-12-09T09:59:00Z', message: { model: '<synthetic>', usage: { input_tokens: 0 } } })
-  assert.equal(cacheOf(usage('2026-12-09T08:00:00Z', { input_tokens: 5 }) + '\n' + notice).lastAt, Date.parse('2026-12-09T08:00:00Z'))
-  assert.equal(cacheOf(notice), null)
+test('cacheOf: records Claude Code adds itself are not responses', () => {
+  const added = line({ type: 'assistant', timestamp: '2026-12-09T09:59:00Z', message: { model: '<synthetic>', usage: { input_tokens: 0 } } })
+  assert.equal(cacheOf(usage('2026-12-09T08:00:00Z', { input_tokens: 5 }) + '\n' + added).lastAt, Date.parse('2026-12-09T08:00:00Z'))
+  assert.equal(cacheOf(added), null)
 })
 
 test('cacheOf: 5-minute cache, no write seen defaults to 1h, nothing is null', () => {

@@ -84,7 +84,7 @@ export function cacheOf(text) {
     try { e = JSON.parse(line) } catch { continue }
     if (last === null && e.subtype === 'compact_boundary') return { compacted: true, compactedAt: Date.parse(e.timestamp) }
     const usage = e?.message?.usage
-    // <synthetic>: a notice of Claude Code's own, such as an API error.
+    // <synthetic>: not a response of the model but a record Claude Code adds, mostly a tool call made inside a script, or an API error.
     if (e.type !== 'assistant' || e.isSidechain || !usage || e.message.model === '<synthetic>') continue
     if (last === null) {
       const n = k => (typeof usage[k] === 'number' ? usage[k] : 0)
