@@ -7,7 +7,7 @@ Orca plugin (`local.context-weather`): shows the focused workspace's Claude chat
 
 ## How it fits together
 No build step and no dependencies: plain ESM run by Orca as a trusted worker (`orca-plugin.json` → `src/worker.mjs`).
-- `src/worker.mjs` only wires things: every 15 s and on `workspace.changed` it runs
+- `src/worker.mjs` only wires things: every 5 s and on `workspace.changed` it runs
   `openChats` → `chatsIn` (focused workspace) → `sessionCache` + `contextFill` per chat → `render` → one `statusBar.update` per item.
 - `src/cache.mjs` holds all the logic. `render(row, now)` and `cacheOf(text)` are pure, so they are tested without Orca; the I/O functions take a path (`openChats(db)`, `findTranscript({ id, home })`) so tests point them at temp files.
 - The keys `render` returns are the `statusBarItems` ids in `orca-plugin.json`; change them together.

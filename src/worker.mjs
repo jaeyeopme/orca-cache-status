@@ -1,6 +1,6 @@
 import { openChats, sessionCache, chatsIn, contextFill, render } from './cache.mjs'
 
-const EVERY_MS = 15_000
+const EVERY_MS = 5_000
 
 let timer = null
 
