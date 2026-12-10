@@ -124,9 +124,10 @@ export function rowOf(page, before = null) {
   return {
     context: tokens > 0 && window > 0 ? { tokens, window } : null,
     cache: newest?.body?.presentation === 'compaction' ? { compacted: true, compactedAt: newest.observedAt }
+      : !tokens ? null
       // Orca reports the context at the end of a failed turn too, mostly one without a response.
       : turn.turn.outcome === 'failure' ? before?.cache ?? null
-      : tokens > 0 ? { lastAt: Math.min(used.capturedAt, turn.turn.completedAt ?? Infinity), ttlMs: HOUR } : null,
+      : { lastAt: Math.min(used.capturedAt, turn.turn.completedAt ?? Infinity), ttlMs: HOUR },
   }
 }
 

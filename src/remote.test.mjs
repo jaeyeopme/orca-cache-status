@@ -24,8 +24,10 @@ test('rowOf: report, mid-turn estimate, compaction, nothing yet', () => {
   // So is one that its own turn went on after.
   const answer = { body: { kind: 'message', role: 'assistant' }, turnScope: status.turnScope }
   assert.equal(rowOf(page({ kind: 'report', usedTokens: 1, windowTokens: 2, capturedAt: 5 }, [status, answer])).cache.lastAt, 5)
-  // After a /clear: the time is that of the /clear, not of a response.
-  assert.deepEqual(rowOf(page({ kind: 'unknown', capturedAt: 4000 })), { context: null, cache: null })
+  // After a /clear: the time is that of the /clear, not of a response, and the old cache is gone even if the last turn had failed.
+  const cleared = page({ kind: 'unknown', capturedAt: 4000 })
+  cleared.latestTurn.turn.outcome = 'failure'
+  assert.deepEqual(rowOf(cleared, { cache: { lastAt: 1000, ttlMs: 3600_000 } }), { context: null, cache: null })
   assert.equal(rowOf({ items: [] }), null)
 })
 
