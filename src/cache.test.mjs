@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
-import { cacheOf, chatsIn, contextFill, dataDir, findTranscript, openChats, render, sessionCache } from './cache.mjs'
+import { cacheOf, chatsIn, contextFill, dataDir, findTranscript, latestOf, openChats, render, sessionCache } from './cache.mjs'
 
 const HOUR = 3600_000
 const t0 = Date.parse('2026-12-09T10:00:00Z')
@@ -88,6 +88,13 @@ test('chatsIn: exact workspace id first, else the same folder but not a named wo
   assert.deepEqual(titles({ id: 'folder:f1', path: undefined }), ['folder'])
   assert.deepEqual(titles({ id: 'folder:none', path: undefined }), [])
   assert.deepEqual(titles(undefined), [])
+})
+
+test('latestOf: the last response or compaction wins', () => {
+  const used = { cache: { lastAt: 5 } }, compacted = { cache: { compacted: true, compactedAt: 6 } }, fresh = { cache: null }
+  assert.equal(latestOf([fresh, used, compacted]), compacted)
+  assert.equal(latestOf([compacted, { cache: { lastAt: 7 } }]).cache.lastAt, 7)
+  assert.equal(latestOf([]), null)
 })
 
 test('sessionCache: finds the last response behind a line longer than the first read', () => {

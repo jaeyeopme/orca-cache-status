@@ -143,6 +143,10 @@ export function chatsIn(chats, workspace) {
   return chats.filter(c => c.workspaceId?.split('::')[1] === workspace.path && !c.workspaceId.includes('::workspace:'))
 }
 
+// The row of the chat used last, null for none. A chat just compacted has no response yet: its compaction counts.
+const usedAt = row => row.cache?.lastAt ?? row.cache?.compactedAt ?? 0
+export const latestOf = rows => [...rows].sort((a, b) => usedAt(b) - usedAt(a))[0] ?? null
+
 // Context forecast. U+FE0E asks for the text glyph, not a colour emoji,
 // so every symbol sits at the text's size. No colour: Orca tones a whole item and has no colour per band.
 const T = '\uFE0E'

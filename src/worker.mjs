@@ -1,4 +1,4 @@
-import { openChats, sessionCache, chatsIn, contextFill, render } from './cache.mjs'
+import { openChats, sessionCache, chatsIn, contextFill, latestOf, render } from './cache.mjs'
 import { remoteRows, remembered } from './remote.mjs'
 
 const EVERY_MS = 5_000
@@ -11,8 +11,7 @@ export default function activate(orca) {
     // A tick that a newer one overtook draws nothing: asking a server takes longer than reading this machine.
     const show = rows => {
       if (mine !== ticks) return
-      const latest = [...rows].sort((a, b) => (b.cache?.lastAt ?? 0) - (a.cache?.lastAt ?? 0))[0] ?? null
-      return Promise.all(Object.entries(render(latest, Date.now())).map(([id, item]) => orca.host.call('statusBar.update', { id, ...item })))
+      return Promise.all(Object.entries(render(latestOf(rows), Date.now())).map(([id, item]) => orca.host.call('statusBar.update', { id, ...item })))
     }
     try {
       // Asked every tick: the worker starts without an event, so remembering the last one leaves the bar empty after a restart.
