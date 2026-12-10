@@ -25,8 +25,8 @@ export default function activate(orca) {
       })
       // shortcut: a workspace on a paired server looks like a local one with no chat, so every chat-less workspace asks the servers; skip when Orca says where a workspace lives.
       if (!rows.length && focusedId) {
-        const before = remembered(focusedId)
-        if (before) await show(before)
+        // Nothing to draw yet clears the bar: it still shows the chat of the workspace just left.
+        await show(remembered(focusedId) ?? [])
         rows = await remoteRows(focusedId).catch(() => [])
       }
       await show(rows)

@@ -140,10 +140,13 @@ test('a server that goes away takes its chats off the bar until it is back', asy
   assert.equal(await look(ws), '☁ Cloudy 25% ◕ Cache 50m')
 })
 
-test('a server that never answers is given up before the next tick', async t => {
+test('a server that never answers is given up before the next tick, with the last chat off the bar', async t => {
   serve({ id: 'e', state: 'silent' })
-  const looking = start(t, one).look({ id: 'r::silent' })
+  const { look, shown } = start(t, one)
+  assert.equal(await look(one), '☀ Clear 21% ◕ Cache 50m')
+  const looking = look({ id: 'r::silent' })
   await settled()
+  assert.equal(shown(), '')
   t.mock.timers.tick(4999)
   assert.equal(await looking, '')
   assert.ok(servers[0].socket.closed)
