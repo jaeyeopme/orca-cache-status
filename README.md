@@ -23,7 +23,7 @@ Orca prints what the plugin is granted and the `--approve <fingerprint>` to re-r
 
 The plugin runs as a trusted worker (its own Node.js process, with your user account's access). It only reads:
 
-- Orca's session database, `~/Library/Application Support/orca/agent-session-domain.db`, with `/usr/bin/sqlite3 -readonly`: which chats are open and Orca's last context report. This is not a public API and can break when Orca changes its schema.
+- Orca's session database, `~/Library/Application Support/orca/agent-session-domain.db`, read-only with Node's built-in SQLite: which chats are open and Orca's last context report. This is not a public API and can break when Orca changes its schema.
 - Claude Code transcripts, `~/.claude/projects/*/<session id>.jsonl`: the last response's time and cache TTL.
 
 When the focused workspace has no chat on this machine, it also asks your paired Orca servers (the ones saved under Settings) for that workspace's chats, over Orca's own pairing connection: one connection kept open while such a workspace is in view, and a read request every 5 s on it for the chat list, plus one for the tail of Orca's journal of a chat when that chat is mid-turn or has changed. This uses the client modules shipped inside Orca.app and your saved pairing, which the `workspace:read` grant does not mention; it is not a public API either, and when it breaks only the server chats disappear. For those chats the cache is assumed to last 1 hour.

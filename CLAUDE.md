@@ -15,7 +15,7 @@ No build step and no dependencies: plain ESM run by Orca as a trusted worker (`o
 
 ## Where the data comes from
 - Open chats and Orca's per-turn context report: Orca's internal DB `~/Library/Application Support/orca/agent-session-domain.db`
-  (`agent_session_records`, `agent_session_tabs`, `journal_items`, `journal_chat_state`), read with `/usr/bin/sqlite3 -readonly`.
+  (`agent_session_records`, `agent_session_tabs`, `journal_items`, `journal_chat_state`), read with `node:sqlite` (read-only, opened and closed per tick; a `sqlite3` process per tick cost 9.8 ms CPU).
   Not a public API; the query is in `src/cache.mjs`.
 - Cache countdown: Claude Code transcripts `~/.claude/projects/*/<session id>.jsonl` (last main-thread usage, TTL from `cache_creation.ephemeral_1h/5m`, `compact_boundary`).
   Managed accounts keep their home under Orca's claude-profiles, but transcripts can be in ~/.claude, so both are searched.

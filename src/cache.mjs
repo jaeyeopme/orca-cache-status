@@ -1,6 +1,7 @@
 // Prompt cache state of open Orca chats, read from Orca's session DB and Claude Code's transcripts.
-import { execFile } from 'node:child_process'
 import { existsSync, openSync, readSync, fstatSync, closeSync, readdirSync } from 'node:fs'
+// shortcut: needs the Node of a recent Orca (node:sqlite); an older one fails to load the plugin, go back to /usr/bin/sqlite3 -readonly -json if that turns up.
+import { DatabaseSync } from 'node:sqlite'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -26,13 +27,12 @@ const QUERY = `select r.adopted_native_id as id,
      order by i.ordinal desc limit 1) as report
 from agent_session_records r where r.session_id in (select session_id from agent_session_tabs)`
 
-export function openChats(db = DB) {
-  return new Promise((resolve, reject) =>
-    execFile('/usr/bin/sqlite3', ['-readonly', '-json', db, QUERY], { timeout: 5000 }, (err, out) => {
-      if (err) return reject(err)
-      const rows = out.trim() ? JSON.parse(out) : []
-      resolve(rows.filter(r => r.id && r.agent === 'claude').map(r => ({ ...r, report: parseReport(r.report) })))
-    }))
+// Opened and closed per call: no handle stays on Orca's DB, and it is still ~2 ms against ~9 ms for a sqlite3 process.
+export async function openChats(db = DB) {
+  const conn = new DatabaseSync(db, { readOnly: true })
+  try {
+    return conn.prepare(QUERY).all().filter(r => r.id && r.agent === 'claude').map(r => ({ ...r, report: parseReport(r.report) }))
+  } finally { conn.close() }
 }
 
 // { usedTokens, windowTokens, capturedAt } or null.
