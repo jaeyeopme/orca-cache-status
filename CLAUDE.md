@@ -9,6 +9,7 @@ Orca plugin (`local.context-weather`): shows the focused workspace's Claude chat
 No build step and no dependencies: plain ESM run by Orca as a trusted worker (`orca-plugin.json` → `src/worker.mjs`).
 - `src/worker.mjs` only wires things: every 5 s and on `workspace.changed` it runs
   `openChats` → `chatsIn` (focused workspace) → `sessionCache` + `contextFill` per chat → `render` → one `statusBar.update` per item.
+- `src/remote.mjs` is the fallback when the focused workspace has no local chat: `remoteRows(workspaceId)` asks the paired servers, the pure `rowOf(page)` turns a reply into the row `render` takes.
 - `src/cache.mjs` holds all the logic. `render(row, now)` and `cacheOf(text)` are pure, so they are tested without Orca; the I/O functions take a path (`openChats(db)`, `findTranscript({ id, home })`) so tests point them at temp files.
 - The keys `render` returns are the `statusBarItems` ids in `orca-plugin.json`; change them together.
 
@@ -18,6 +19,7 @@ No build step and no dependencies: plain ESM run by Orca as a trusted worker (`o
   Not a public API; the query is in `src/cache.mjs`.
 - Cache countdown: Claude Code transcripts `~/.claude/projects/*/<session id>.jsonl` (last main-thread usage, TTL from `cache_creation.ephemeral_1h/5m`, `compact_boundary`).
   Managed accounts keep their home under Orca's claude-profiles, but transcripts can be in ~/.claude, so both are searched.
+- Chats on a paired server (bots): no plugin API reaches them, so `src/remote.mjs` loads Orca's own client modules from `process.resourcesPath + /app.asar.unpacked/out` and calls `agent.list` and `agentSession.history` (tail) on each saved environment. It keeps one WebSocket per server (hello, E2EE ready, token auth, then calls; closed after 60 s unused): a refresh is ~40 ms, against ~90 ms per call with Orca's one-shot sender (`sendRemoteRuntimeRequestOnSocket`), which dials every time. The worker first draws the rows it last had for the workspace (`remembered`), and `agentSession.history` is skipped while every chat is `done` with the same `updatedAt` (`stampOf`). The reply has Orca's context report and its `capturedAt` (the cache start), a `compaction` status item, but no TTL. Never log a reply: it holds chat text. Don't use the `orca` CLI for this (130 MB per call).
 - Focused workspace: `workspace.readContext`, asked every tick (`workspace.changed` only triggers a tick; a restarted worker gets no event). Plugins can't tell which chat tab is in front; with several chats the latest is shown.
 
 ## Status bar constraints
