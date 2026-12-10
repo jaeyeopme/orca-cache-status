@@ -1,13 +1,12 @@
 // The worker as Orca runs it, against a fake Orca: files and SQLite are real, the host and the servers are not.
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { setImmediate as settled } from 'node:timers/promises'
-import { fakeServers, makeDb, record, report } from './fixtures.mjs'
+import { fakeServers, makeDb, record, report, tempDir } from './fixtures.mjs'
 
-const dir = mkdtempSync(join(tmpdir(), 'context-weather-'))
+const dir = tempDir()
 // Before the worker loads, as it works out Orca's folder once. HOME and USERPROFILE keep it off the real ~/.claude.
 process.env.ORCA_USER_DATA_PATH = process.env.HOME = process.env.USERPROFILE = dir
 const servers = fakeServers(dir)

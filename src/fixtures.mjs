@@ -1,8 +1,16 @@
 // Stand-ins for Orca that the tests share: its session DB, and the client modules that reach a paired server.
 import { EventEmitter } from 'node:events'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+
+// A folder that is gone when the test process ends.
+export function tempDir() {
+  const dir = mkdtempSync(join(tmpdir(), 'context-weather-'))
+  process.on('exit', () => rmSync(dir, { recursive: true, force: true }))
+  return dir
+}
 
 // JSON columns as SQL literals.
 const q = o => "'" + JSON.stringify(o).replaceAll("'", "''") + "'"

@@ -1,11 +1,10 @@
 // Run: node --test
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { cacheOf, chatsIn, contextFill, dataDir, findTranscript, latestOf, openChats, render, sessionCache } from './cache.mjs'
-import { makeDb, record, report, used } from './fixtures.mjs'
+import { makeDb, record, report, tempDir, used } from './fixtures.mjs'
 
 const HOUR = 3600_000
 const t0 = Date.parse('2026-12-09T10:00:00Z')
@@ -118,7 +117,7 @@ test('latestOf: the last response or compaction wins', () => {
 })
 
 test('sessionCache: finds the last response behind a line longer than the first read', () => {
-  const home = mkdtempSync(join(tmpdir(), 'context-weather-'))
+  const home = tempDir()
   mkdirSync(join(home, 'projects', '-p'), { recursive: true })
   const big = line({ type: 'data-flow-records', blob: 'x'.repeat(2 * 1024 * 1024) })
   writeFileSync(join(home, 'projects', '-p', 'big.jsonl'), usage('2026-12-09T09:58:00Z', { input_tokens: 5 }) + '\n' + big + '\n')
@@ -126,7 +125,7 @@ test('sessionCache: finds the last response behind a line longer than the first 
 })
 
 test('sessionCache: a transcript is read again only when its size or time changed', () => {
-  const home = mkdtempSync(join(tmpdir(), 'cw-'))
+  const home = tempDir()
   mkdirSync(join(home, 'projects/p'), { recursive: true })
   const file = join(home, 'projects/p/grow.jsonl')
   const line = tokens => JSON.stringify({ type: 'assistant', timestamp: '2026-01-01T00:00:00Z', message: { usage: { input_tokens: tokens } } }) + '\n'
@@ -151,7 +150,7 @@ test('dataDir: Orca\'s folder on each OS', () => {
 })
 
 test('findTranscript: under the account home, in any project folder', () => {
-  const home = mkdtempSync(join(tmpdir(), 'context-weather-'))
+  const home = tempDir()
   mkdirSync(join(home, 'projects', '-some-project'), { recursive: true })
   writeFileSync(join(home, 'projects', '-some-project', 'abc.jsonl'), '')
   assert.equal(findTranscript({ id: 'abc', home }), join(home, 'projects', '-some-project', 'abc.jsonl'))
@@ -162,7 +161,7 @@ test('findTranscript: under the account home, in any project folder', () => {
 })
 
 test("openChats: open Claude tabs only, with the last report after the last /clear", async () => {
-  const db = join(mkdtempSync(join(tmpdir(), 'context-weather-')), 'orca.db')
+  const db = join(tempDir(), 'orca.db')
   makeDb(db, `
     insert into agent_session_records values ('s1', 'n1', ${record('kept')}), ('s2', 'n2', ${record('codex', { provider: 'codex' })}),
       ('s3', 'n3', ${record('closed')}), ('s4', 'n4', ${record('cleared')}),
