@@ -16,8 +16,8 @@ I made it because I wanted to know when to compact, not study my token usage.
 
 It follows the focused workspace; with several chats open there, it shows the latest.
 
-- **Context**: how full the context window is, as a forecast (☀ Clear, ☁ Cloudy, ☂ Showers, ☇ Storm, ↯ Compact soon). Hover for the token counts.
-- **Cache**: time left before the prompt cache expires. The pie empties as it runs out (◕ ◑ ◔); once cold it reads `❄ Cache cold since 18:10` (after a day the date, `since Dec 3`), and the next message re-reads the whole context.
+- **Context**: how full the context window is, as a forecast (☀︎ Clear, ☁︎ Cloudy, ☂︎ Showers, ☇︎ Storm, ↯︎ Compact soon). Hover for the token counts.
+- **Cache**: time left before the prompt cache expires. The pie empties as it runs out (◕ ◑ ◔); once cold it reads `❄︎ Cache cold since 18:10` (after a day the date, `since Dec 3`), and the next message re-reads the whole context.
 
 ## Install
 
