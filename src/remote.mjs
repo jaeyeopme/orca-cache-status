@@ -8,7 +8,8 @@ const HOUR = 3600_000
 // Without these the server refuses chat methods.
 const CAPS = ['agent-session.structured.v1', 'agent-session.structured.claude.v1', 'agent-session.structured.registered-agents.v1']
 
-const TIMEOUT_MS = 5000
+// Below the worker's 5 s tick: a tick that waits longer is overtaken and never draws.
+const TIMEOUT_MS = 4000
 // A connection nobody asked on for this long is closed, so none stays open after the bot is out of view.
 const IDLE_MS = 60_000
 
@@ -134,21 +135,26 @@ export const remembered = workspaceId => last.get(workspaceId)?.rows
 // null while any chat is mid-turn, where the fill moves without it.
 export const stampOf = chats => chats.every(a => a.state === 'done') ? chats.map(a => a.orcaSessionId + '@' + a.updatedAt).join() : null
 
-// Rows of the Claude chats open in a workspace on a paired server, [] when no saved server has it.
+// Rows of the Claude chats open in a workspace on a paired server, [] when no server in reach has it.
 export async function remoteRows(workspaceId) {
   const c = client()
-  for (const env of await c.listEnvironments(c.userData)) {
-    const call = await link(c, env)
-    const { agents } = await call('agent.list', { worktreeId: workspaceId })
-    const chats = agents.filter(a => a.kind === 'chat' && a.agent === 'claude' && a.orcaSessionId)
-    if (!chats.length) continue
-    const stamp = stampOf(chats), before = last.get(workspaceId)
-    if (stamp && before?.stamp === stamp) return before.rows
-    const pages = await Promise.all(chats.map(a => call('agentSession.history', { sessionId: a.orcaSessionId, direction: 'tail', limit: 5 })))
-    const rows = pages.map(p => rowOf(p.page)).filter(Boolean)
-    last.set(workspaceId, { rows, stamp })
-    return rows
-  }
-  last.delete(workspaceId)
-  return []
+  const envs = await c.listEnvironments(c.userData)
+  // All at once, the first that has it: a server that is off must not hide or hold up the others.
+  return Promise.any(envs.map(env => rowsOn(c, env, workspaceId))).catch(() => {
+    last.delete(workspaceId)
+    return []
+  })
+}
+
+async function rowsOn(c, env, workspaceId) {
+  const call = await link(c, env)
+  const { agents } = await call('agent.list', { worktreeId: workspaceId })
+  const chats = agents.filter(a => a.kind === 'chat' && a.agent === 'claude' && a.orcaSessionId)
+  if (!chats.length) throw new Error('no chat of this workspace here')
+  const stamp = stampOf(chats), before = last.get(workspaceId)
+  if (stamp && before?.stamp === stamp) return before.rows
+  const pages = await Promise.all(chats.map(a => call('agentSession.history', { sessionId: a.orcaSessionId, direction: 'tail', limit: 5 })))
+  const rows = pages.map(p => rowOf(p.page)).filter(Boolean)
+  last.set(workspaceId, { rows, stamp })
+  return rows
 }
