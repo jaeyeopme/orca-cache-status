@@ -47,6 +47,8 @@ test('cacheOf: a /compact after the last response drops fill and cache', () => {
   // Orca's report from after the compaction is the new context.
   assert.deepEqual(contextFill({ usedTokens: 1, windowTokens: 2, capturedAt: at + 1 }, compacted), { tokens: 1, window: 2 })
   assert.equal(plain(render({ title: 'a', context: null, cache: compacted }, t0)), '❄ Cache cold since ' + new Date(at).toTimeString().slice(0, 5))
+  // A response that only names the record is no /compact.
+  assert.equal(cacheOf(line({ type: 'assistant', timestamp: '2026-12-09T09:59:00Z', message: { content: [{ input: { pattern: 'compact_boundary' } }], usage: { input_tokens: 7 } } })).tokens, 7)
   // A response after the /compact is the new context.
   assert.equal(cacheOf(text + '\n' + usage('2026-12-09T09:59:00Z', { input_tokens: 7 })).tokens, 7)
 })

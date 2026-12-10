@@ -79,14 +79,10 @@ function tail(file, bytes) {
 export function cacheOf(text) {
   let last = null, ttlMs = null
   for (const line of text.split('\n').reverse()) {
-    if (last === null && line.includes('"compact_boundary"')) {
-      let at = NaN
-      try { at = Date.parse(JSON.parse(line).timestamp) } catch {}
-      return Number.isNaN(at) ? { compacted: true } : { compacted: true, compactedAt: at }
-    }
-    if (!line.includes('"usage"')) continue
+    if (!line.includes('"usage"') && !line.includes('"compact_boundary"')) continue
     let e
     try { e = JSON.parse(line) } catch { continue }
+    if (last === null && e.subtype === 'compact_boundary') return { compacted: true, compactedAt: Date.parse(e.timestamp) }
     const usage = e?.message?.usage
     // <synthetic>: a notice of Claude Code's own, such as an API error.
     if (e.type !== 'assistant' || e.isSidechain || !usage || e.message.model === '<synthetic>') continue
