@@ -33,6 +33,12 @@ Decided 2026-12-09, after trying icon-only items with tones:
 - Bar text is short (`☀ Clear 21%`); the sizes (`83k / 400k of context`) are the context item's tooltip. The cache item's tooltip is the expiry time (`Expires 02:45`, `Expired 23:30`, after a day `Expired Dec 3`, `No cached prompt`), never `''`: Orca shows the plugin name for an empty one and the hover popup can't be turned off.
 - Item text max 64 chars.
 
+## Release
+People get the newest version tag, not `main`: both `orca plugin install jaeyeopme/orca-context-weather` and Orca's plugin directory (orca.dev/plugins), which lists public repos with the topic `orca-plugin`.
+- Raise `version` in `orca-plugin.json`, commit, tag that commit `vX.Y.Z`, push both. The directory has it within about an hour.
+- A version stays as it was first listed and a moved tag is refused: publish the next version instead. Why an update is held: `status.json` in `stablyai/orca-community-plugins`.
+- Installed that way the plugin is `jaeyeopme.context-weather`, from this folder `local.context-weather`.
+
 ## Commands
 - Tests: `node --test` (Node 24 refuses a folder argument); one test: `node --test --test-name-pattern='chatsIn'`
 - Real data on this machine: `node scripts/live-check.mjs`
