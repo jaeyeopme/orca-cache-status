@@ -192,11 +192,14 @@ test('why the servers cannot be asked is logged once', async t => {
   assert.deepEqual(logged.mock.calls.map(c => c.arguments), [['Paired servers not asked: moved']])
 })
 
-test('the worker lives on when Orca refuses every call', async t => {
+test('the worker lives on when Orca refuses every call, and logs why once', async t => {
   t.after(deactivate)
+  const logged = t.mock.method(console, 'error', () => {})
   let tick
   activate({ events: { on: (_, f) => (tick = f) }, host: { call: async () => { throw new Error('no consent') } } })
   await tick()
+  await tick()
+  assert.deepEqual(logged.mock.calls.map(c => c.arguments), [['Status bar not drawn: no consent']])
 })
 
 test('an overtaken tick draws nothing, whether it ends well or fails', async t => {

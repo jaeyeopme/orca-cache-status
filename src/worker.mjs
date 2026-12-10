@@ -3,7 +3,14 @@ import { remoteRows, remembered } from './remote.mjs'
 
 const EVERY_MS = 5_000
 
-let timer = null, ticks = 0, logged = false
+let timer = null, ticks = 0
+
+// Each line once, not on every tick.
+const logged = new Set()
+const log = text => {
+  if (!logged.has(text)) console.error(text)
+  logged.add(text)
+}
 
 export default function activate(orca) {
   const draw = items => Promise.all(Object.entries(items).map(([id, item]) => orca.host.call('statusBar.update', { id, ...item })))
@@ -27,8 +34,7 @@ export default function activate(orca) {
         await show(remembered(focusedId) ?? [])
         rows = await remoteRows(focusedId).catch(err => {
           // Orca's modules or its server list, never a reply, so no chat text gets into the log.
-          if (!logged) console.error('Paired servers not asked: ' + err.message)
-          logged = true
+          log('Paired servers not asked: ' + err.message)
           return []
         })
       }
@@ -36,8 +42,8 @@ export default function activate(orca) {
     } catch (err) {
       if (mine !== ticks) return
       const tooltip = String(err?.message ?? err)
-      // Swallowed, the next tick tries again: an unhandled rejection ends the worker.
-      await draw({ context: { visible: false }, cache: { visible: true, text: '○ \u00A0Cache ?', tone: 'accent', tooltip } }).catch(() => {})
+      // Only logged, the next tick tries again: an unhandled rejection ends the worker.
+      await draw({ context: { visible: false }, cache: { visible: true, text: '○ \u00A0Cache ?', tone: 'accent', tooltip } }).catch(e => log('Status bar not drawn: ' + e.message))
     }
   }
   orca.events.on('workspace.changed', tick)
