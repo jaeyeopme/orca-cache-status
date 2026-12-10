@@ -17,7 +17,7 @@ An [Orca](https://github.com/stablyai/orca) plugin that shows the Claude chat of
 orca plugin install jaeyeopme/orca-context-weather
 ```
 
-Orca prints what the plugin is granted and the `--approve <fingerprint>` to re-run with.
+Orca prints what the plugin is granted and the `--approve <fingerprint>` to re-run with. On Linux the command is `orca-ide`.
 
 ## What it reads
 
@@ -26,7 +26,7 @@ The plugin runs as a trusted worker (its own Node.js process, with your user acc
 - Orca's session database, `agent-session-domain.db` in Orca's data folder (`~/Library/Application Support/orca` on macOS, `%APPDATA%\orca` on Windows, `~/.config/orca` on Linux), read-only with Node's built-in SQLite: which chats are open and Orca's last context report. This is not a public API and can break when Orca changes its schema.
 - Claude Code transcripts, `~/.claude/projects/*/<session id>.jsonl`: the last response's time and cache TTL.
 
-When the focused workspace has no chat on this machine and Orca doesn't list it as a local one, it also asks your paired Orca servers (the ones saved under Settings) for that workspace's chats, over Orca's own pairing connection: one connection per server kept open while such a workspace is in view, and a read request every 5 s on it for the chat list, plus one for the tail of Orca's journal of a chat when that chat is mid-turn or has changed. This uses the client modules shipped inside Orca.app and your saved pairing, which the `workspace:read` grant does not mention; it is not a public API either, and when it breaks only the server chats disappear (`orca plugin logs local.context-weather` tells when the modules could not be loaded). For those chats the cache is assumed to last 1 hour.
+When the focused workspace has no chat on this machine and Orca doesn't list it as a local one, it also asks your paired Orca servers (the ones saved under Settings) for that workspace's chats, over Orca's own pairing connection: one connection per server kept open while such a workspace is in view, and a read request every 5 s on it for the chat list, plus one for the tail of Orca's journal of a chat when that chat is mid-turn or has changed. This uses the client modules shipped inside Orca.app and your saved pairing, which the `workspace:read` grant does not mention; it is not a public API either, and when it breaks only the server chats disappear (`orca plugin logs jaeyeopme.context-weather` tells when the modules could not be loaded). For those chats the cache is assumed to last 1 hour.
 
 Nothing is written, and nothing is sent anywhere but those requests to your own servers.
 
