@@ -122,7 +122,7 @@ export function rowOf(page, before = null) {
   const newest = page.items?.findLast(i => i.turnScope?.turnItemId === turn.itemId)
   return {
     context: tokens > 0 && window > 0 ? { tokens, window } : null,
-    cache: newest?.body?.presentation === 'compaction' ? { compacted: true, compactedAt: newest.observedAt } : tokens > 0 ? { lastAt: used.capturedAt, ttlMs: HOUR } : null,
+    cache: newest?.body?.presentation === 'compaction' ? { compacted: true, compactedAt: newest.observedAt } : tokens > 0 ? { lastAt: Math.min(used.capturedAt, turn.turn.completedAt ?? Infinity), ttlMs: HOUR } : null,
   }
 }
 

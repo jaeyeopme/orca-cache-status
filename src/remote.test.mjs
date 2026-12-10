@@ -7,6 +7,10 @@ const page = (used, items = []) => ({ items, latestTurn: { itemId: 't1', turn: {
 test('rowOf: report, mid-turn estimate, compaction, nothing yet', () => {
   assert.deepEqual(rowOf(page({ kind: 'report', usedTokens: 82_000, windowTokens: 400_000, capturedAt: 1000 })),
     { context: { tokens: 82_000, window: 400_000 }, cache: { lastAt: 1000, ttlMs: 3600_000 } })
+  // Orca can take the report long after the turn's last response.
+  const late = page({ kind: 'report', usedTokens: 1, windowTokens: 2, capturedAt: 1000 })
+  late.latestTurn.turn.completedAt = 900
+  assert.equal(rowOf(late).cache.lastAt, 900)
   const usage = { inputTokens: 10, cacheCreationInputTokens: 20, cacheReadInputTokens: 30_000, outputTokens: 40 }
   assert.deepEqual(rowOf(page({ kind: 'estimate', usage, capturedAt: 2000 })).context, { tokens: 30_070, window: 400_000 })
   const status = { observedAt: 3000, body: { presentation: 'compaction' }, turnScope: { kind: 'turn', turnItemId: 't1' } }
