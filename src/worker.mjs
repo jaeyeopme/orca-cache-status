@@ -31,7 +31,8 @@ export default function activate(orca) {
     } catch (err) {
       if (mine !== ticks) return
       const tooltip = String(err?.message ?? err)
-      await draw({ context: { visible: false }, cache: { visible: true, text: '○ \u00A0Cache ?', tone: 'accent', tooltip } })
+      // Swallowed, the next tick tries again: an unhandled rejection ends the worker.
+      await draw({ context: { visible: false }, cache: { visible: true, text: '○ \u00A0Cache ?', tone: 'accent', tooltip } }).catch(() => {})
     }
   }
   orca.events.on('workspace.changed', tick)

@@ -172,6 +172,13 @@ test('the connection to a server closes a minute after its chat left the view', 
   assert.ok(servers[0].socket.closed)
 })
 
+test('the worker lives on when Orca refuses every call', async t => {
+  t.after(deactivate)
+  let tick
+  activate({ events: { on: (_, f) => (tick = f) }, host: { call: async () => { throw new Error('no consent') } } })
+  await tick()
+})
+
 test('an overtaken tick draws nothing, whether it ends well or fails', async t => {
   t.after(deactivate)
   const asked = [], drawn = []
