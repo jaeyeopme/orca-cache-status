@@ -113,6 +113,17 @@ test("a server chat keeps its figures when a turn starts, then follows the turn'
   assert.equal(await look(ws), '☂ Showers 50% ◕ Cache 60m')
 })
 
+test('a failed turn does not warm the cache of a server chat', async t => {
+  const ws = { id: 'r::failed' }, agent = chat(ws, 'failed'), pages = { failed: page(100_000, ago(180)) }
+  serve({ id: 'h', state: 'on', agents: [agent], pages })
+  const { look } = start(t, one), cold = '☁ Cloudy 25% ❄ Cache cold since ' + hhmm(ago(120))
+  assert.equal(await look(ws), cold)
+  agent.updatedAt = 2
+  pages.failed = page(100_000, ago(1))
+  pages.failed.latestTurn.turn.outcome = 'failure'
+  assert.equal(await look(ws), cold)
+})
+
 test("an idle server chat's history is asked for again only after it changed", async t => {
   const ws = { id: 'r::idle' }, agent = chat(ws, 'idle'), pages = { idle: page(100_000, ago(10)) }
   serve({ id: 'c', state: 'on', agents: [agent], pages })
