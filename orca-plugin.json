@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "context-weather",
   "name": "Context Weather",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Context weather and prompt cache countdown of the Claude chat in the focused workspace, in the status bar.",
   "license": "MIT",
   "engines": {
