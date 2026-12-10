@@ -5,6 +5,11 @@
   "version": "0.8.0",
   "description": "Context weather and prompt cache countdown of the Claude chat in the focused workspace, in the status bar.",
   "license": "MIT",
+  "icon": "docs/icon.png",
+  "cover": {
+    "path": "docs/cover.png",
+    "alt": "The five forecasts from Clear to Compact soon with the context fill each starts at, above the status bar text: Showers 62%, Cache 28m"
+  },
   "engines": {
     "orca": ">=1.4.262"
   },
